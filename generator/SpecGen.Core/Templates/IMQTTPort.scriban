@@ -1,0 +1,43 @@
+using Core.Network;
+using System;
+
+namespace {{ spec.meta.rootNamespace }}
+{
+    /// <summary>
+    /// MQTT 연결과 메시지 송수신 인터페이스
+    /// </summary>
+    internal interface IMQTTPort
+    {
+        event EventHandler<ConnectEventArgs> MQTTConnect;
+        event EventHandler<DisconnectEventArgs> MQTTDisconnect;
+        event EventHandler<ConnectionRefusedEventArgs> MQTTConnectionRefuse;
+        event EventHandler<PublishedEventArgs> MQTTPublished;
+        event EventHandler<MessageReceivedEventArgs> MQTTMessageReceived;
+        event EventHandler<ExceptionEventArgs> MQTTErrorOccur;
+
+        /// <summary>
+        /// MQTT Broker에 연결 시도
+        /// </summary>
+        void ConnectToMQTTBroker(string ip, int port);
+        /// <summary>
+        /// MQTT Broker와 연결 해제
+        /// </summary>
+        void DisconnectFromMQTTBroker();
+        /// <summary>
+        /// MQTT Topic 구독
+        /// </summary>
+        void SubscribeMQTTTopic(string topic);
+        /// <summary>
+        /// MQTT Topic 구독 및 QoS 지정
+        /// </summary>
+        void SubscribeMQTTTopic(string topic, int qos);
+        /// <summary>
+        /// MQTT Topic에 메시지 전송
+        /// </summary>
+        void PublishMQTTMessage(string topic, string payload);
+        /// <summary>
+        /// 통신 이벤트 구독 해제
+        /// </summary>
+        void Stop();
+    }
+}

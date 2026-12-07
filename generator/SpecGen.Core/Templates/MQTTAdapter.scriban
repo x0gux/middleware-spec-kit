@@ -1,0 +1,167 @@
+using System;
+
+using Core.Network;
+
+namespace {{ spec.meta.rootNamespace }}
+{
+    /// <summary>
+    /// MQTT Adapter
+    /// </summary>
+    internal class MQTTAdapter : IMQTTPort
+    {
+        private readonly MQTTClient mqttClient = new();
+
+        public event EventHandler<ConnectEventArgs> MQTTConnect;
+
+        public event EventHandler<DisconnectEventArgs> MQTTDisconnect;
+
+        public event EventHandler<ConnectionRefusedEventArgs> MQTTConnectionRefuse;
+
+        public event EventHandler<PublishedEventArgs> MQTTPublished;
+
+        public event EventHandler<MessageReceivedEventArgs> MQTTMessageReceived;
+
+        public event EventHandler<ExceptionEventArgs> MQTTErrorOccur;
+
+        /// <summary>
+        /// MQTTAdapter 클래스 초기화
+        /// </summary>
+        internal MQTTAdapter()
+        {
+            InitializeMQTT();
+        }
+
+        /// <summary>
+        /// 이벤트 구독 해제. 연결 종료는 Orchestrator에서 별도로 호출한다.
+        /// </summary>
+        public void Stop()
+        {
+            ExcludeMQTT();
+        }
+
+        /// <summary>
+        /// MQTT Broker에 연결 시도
+        /// </summary>
+        public void ConnectToMQTTBroker(string ip, int port)
+        {
+            mqttClient.ConnectToBroker(ip, port);
+        }
+
+        /// <summary>
+        /// MQTT Broker와 연결 해제
+        /// </summary>
+        public void DisconnectFromMQTTBroker()
+        {
+            mqttClient.DisconnectFromBroker();
+        }
+
+        /// <summary>
+        /// MQTT Topic 구독
+        /// </summary>
+        public void SubscribeMQTTTopic(string topic)
+        {
+            mqttClient.Subscribe(topic);
+        }
+
+        /// <summary>
+        /// MQTT Topic 구독 및 QoS 지정
+        /// </summary>
+        public void SubscribeMQTTTopic(string topic, int qos)
+        {
+            mqttClient.Subscribe(topic, qos);
+        }
+
+        /// <summary>
+        /// MQTT Topic에 메시지 전송
+        /// </summary>
+        public void PublishMQTTMessage(string topic, string payload)
+        {
+            mqttClient.Publish(topic, payload);
+        }
+
+        /// <summary>
+        /// MQTT 클라이언트 이벤트 구독
+        /// </summary>
+        private void InitializeMQTT()
+        {
+            mqttClient.MQTTConnect += MQTTClient_MQTTConnect;
+            mqttClient.MQTTDisconnect += MQTTClient_MQTTDisconnect;
+            mqttClient.MQTTConnectionRefuse += MQTTClient_MQTTConnectionRefuse;
+            mqttClient.MQTTPublished += MQTTClient_MQTTPublished;
+            mqttClient.MQTTMessageReceived += MQTTClient_MQTTMessageReceived;
+            mqttClient.MQTTErrorOccur += MQTTClient_MQTTErrorOccur;
+        }
+
+        /// <summary>
+        /// MQTT 클라이언트 이벤트 구독 해제
+        /// </summary>
+        private void ExcludeMQTT()
+        {
+            mqttClient.MQTTConnect -= MQTTClient_MQTTConnect;
+            mqttClient.MQTTDisconnect -= MQTTClient_MQTTDisconnect;
+            mqttClient.MQTTConnectionRefuse -= MQTTClient_MQTTConnectionRefuse;
+            mqttClient.MQTTPublished -= MQTTClient_MQTTPublished;
+            mqttClient.MQTTMessageReceived -= MQTTClient_MQTTMessageReceived;
+            mqttClient.MQTTErrorOccur -= MQTTClient_MQTTErrorOccur;
+        }
+
+        /// <summary>
+        /// MQTT 연결 이벤트 전달
+        /// </summary>
+        private void MQTTClient_MQTTConnect(object sender, ConnectEventArgs e)
+        {
+            MQTTConnect?.Invoke(sender, e);
+        }
+
+        /// <summary>
+        /// MQTT 연결 해제 이벤트 전달
+        /// </summary>
+        private void MQTTClient_MQTTDisconnect(object sender, DisconnectEventArgs e)
+        {
+            MQTTDisconnect?.Invoke(sender, e);
+        }
+
+        /// <summary>
+        /// MQTT 연결 거부 이벤트 전달
+        /// </summary>
+        private void MQTTClient_MQTTConnectionRefuse(object sender, ConnectionRefusedEventArgs e)
+        {
+            MQTTConnectionRefuse?.Invoke(sender, e);
+        }
+
+        /// <summary>
+        /// MQTT 메시지 전송 이벤트 전달
+        /// </summary>
+        private void MQTTClient_MQTTPublished(object sender, PublishedEventArgs e)
+        {
+            MQTTPublished?.Invoke(sender, e);
+        }
+
+        /// <summary>
+        /// MQTT 메시지 수신 이벤트 전달
+        /// </summary>
+        private void MQTTClient_MQTTMessageReceived(object sender, MessageReceivedEventArgs e)
+        {
+            try
+            {
+               // 로직 추가
+            }
+            catch (Exception ex)
+            {
+                MQTTErrorOccur?.Invoke(this, new ExceptionEventArgs(ex));
+            }
+            finally
+            {
+                MQTTMessageReceived?.Invoke(sender, e);
+            }
+        }
+
+        /// <summary>
+        /// MQTT 통신 예외 이벤트 전달
+        /// </summary>
+        private void MQTTClient_MQTTErrorOccur(object sender, ExceptionEventArgs e)
+        {
+            MQTTErrorOccur?.Invoke(sender, e);
+        }
+    }
+}

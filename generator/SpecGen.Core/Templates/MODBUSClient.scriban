@@ -1,0 +1,482 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+
+using Core.Network;
+
+namespace {{ spec.meta.rootNamespace }}
+{
+    /// <summary>
+    /// MODBUS PLC Client
+    /// </summary>
+    internal class MODBUSClient
+    {
+        #region 변수
+        private readonly Core.Network.MODBUS.MODBUSClient lineMODBUSClient = new();
+
+        #region Tag 변수
+        private const byte DefaultSlaveId = 1;
+        private readonly List<ModbusPLCData> linePLCPollingItems = new();
+
+        // PLC 신호 추가 시 4개 필드 모두 추가 (수정) 
+        private readonly ModbusPLCData linePLCData1 = new(ModbusDataType.HoldingRegister, 0, 1, (ushort)0);
+        internal ModbusDataType PLC_DataType1 { get => linePLCData1.Type; }
+        internal ushort PLC_Address1 { get => linePLCData1.Address; }
+        internal ushort PLC_Count1 { get => linePLCData1.Count; }
+
+
+        private readonly ModbusPLCData linePLCData2 = new(ModbusDataType.HoldingRegister, 1, 1, (ushort)0);
+        internal ModbusDataType PLC_DataType2 { get => linePLCData2.Type; }
+        internal ushort PLC_Address2 { get => linePLCData2.Address; }
+        internal ushort PLC_Count2 { get => linePLCData2.Count; }
+
+        //하트 비트 신호 홀딩 레지스터 테스트용 변수 
+        private readonly ModbusPLCData linePLCHeartbeat = new(ModbusDataType.HoldingRegister, 2, 1, (ushort)0);
+
+
+        #endregion
+        internal bool isActive { get => lineMODBUSClient.IsActive; }
+
+        /// <summary>
+        /// MODBUS 서버에 연결 성공했을 때 발생시킬 이벤트
+        /// </summary>
+        internal event EventHandler<ConnectEventArgs> MODBUSConnect;
+        /// <summary>
+        /// PLC 연결 상태가 바뀔 때 발생시킬 이벤트
+        /// </summary>
+        internal event EventHandler<string> MODBUSPLCConnectionChange;
+        /// <summary>
+        /// MODBUS 서버에 데이터를 전송 완료했을 때 발생시킬 이벤트
+        /// </summary>
+        internal event EventHandler<MODBUSWriteEventArgs> MODBUSWrite;
+        /// <summary>
+        /// MODBUS 서버에서 데이터를 수신 완료했을 때 발생시킬 이벤트
+        /// </summary>
+        internal event EventHandler<MODBUSReadEventArgs> MODBUSRead;
+        /// <summary>
+        /// MODBUS 서버로부터 연결 해제됐을 때 발생시킬 이벤트
+        /// </summary>
+        internal event EventHandler<DisconnectEventArgs> MODBUSDisconnect;
+        /// <summary>
+        /// MODBUS 서버로부터 연결이 거부됐을 때 발생시킬 이벤트
+        /// </summary>
+        internal event EventHandler<ConnectionRefusedEventArgs> MODBUSConnectionRefuse;
+        /// <summary>
+        /// MODBUS 통신에서 예외가 발생했을 때 발생시킬 이벤트
+        /// </summary>
+        internal event EventHandler<ExceptionEventArgs> MODBUSErrorOccur;
+
+        /// <summary>
+        /// MODBUS에 연결된 PLC들의 연결 상태를 확인하기 위한 Task 실행 변수
+        /// </summary>
+        private bool isEnabledMODBUSConnectionTask = false;
+        /// <summary>
+        /// 예약된 MODBUS Data Write 수행 Task 실행 변수
+        /// </summary>
+        private bool isEnabledMODBUSReservationTask = false;
+        /// <summary>
+        /// PLC와 MODBUS Server(This Program)의 연결 상태 데이터
+        /// </summary>
+        private bool lineMODBUSServerStatusData = false;
+
+        //하트 비트 신호 감시를 위한 변수
+        private string lastMODBUSHeartbeatData = string.Empty;
+        private DateTime lastMODBUSHeartbeatChangedTime = DateTime.MinValue;
+
+        private readonly Dictionary<(string Type, ushort Address, ushort Count), string> lastMODBUSReadData = new();
+
+        #endregion
+
+        #region 함수
+        /// <summary>
+        /// MODBUSClient 클래스를 초기화
+        /// </summary>
+        internal MODBUSClient()
+        {
+            lineMODBUSClient.Connected += MODBUSClient_Connect;
+            lineMODBUSClient.Write += MODBUSClient_Write;
+            lineMODBUSClient.Read += MODBUSClient_Read;
+            lineMODBUSClient.Disconnected += MODBUSClient_Disconnect;
+            lineMODBUSClient.ConnectionRefused += MODBUSClient_ConnectionRefuse;
+            lineMODBUSClient.ErrorOccurred += MODBUSClient_ErrorOccur;
+
+            linePLCPollingItems.Add(linePLCData1);
+            linePLCPollingItems.Add(linePLCData2);
+            //신호 늘어날 시 동일한 방법으로 Add할 PLCData 추가(수정) 
+        }
+
+        /// <summary>
+        /// PLC 신호 파싱 함수
+        /// </summary>
+        private static bool ParseBoolValue(string signal)
+        {
+            if (int.TryParse(signal, out int n))
+                return n != 0;
+
+            if (bool.TryParse(signal, out bool b))
+                return b;
+
+            return false;
+        }
+
+        /// <summary>
+        /// MODBUS Register 신호 파싱 함수
+        /// </summary>
+        private static ushort ParseUshortValue(string signal)
+        {
+            if (ushort.TryParse(signal, out ushort n))
+                return n;
+
+            return 0;
+        }
+
+        /// <summary>
+        /// MODBUS bool 배열 변환 함수
+        /// </summary>
+        private static bool[] GetBoolValues(object data)
+        {
+            if (data is bool[] values)
+                return values;
+
+            string signal = Convert.ToString(data);
+            string[] signals = signal.Split(',');
+            bool[] result = new bool[signals.Length];
+
+            for (int i = 0; i < signals.Length; i++)
+            {
+                result[i] = ParseBoolValue(signals[i]);
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// MODBUS ushort 배열 변환 함수
+        /// </summary>
+        private static ushort[] GetUshortValues(object data)
+        {
+            if (data is ushort[] values)
+                return values;
+
+            string signal = Convert.ToString(data);
+            string[] signals = signal.Split(',');
+            ushort[] result = new ushort[signals.Length];
+
+            for (int i = 0; i < signals.Length; i++)
+            {
+                result[i] = ParseUshortValue(signals[i]);
+            }
+
+            return result;
+        }
+        ///<summary>
+        ///하트비트 신호 감시 함수
+        /// </summary>
+        // 사용 시 opcuaconnect 변수에 && 조건으로 추가
+        private bool IsMODBUSPLCHeartbeatAlive(ModbusPLCData heartbeatSignal)
+        {
+            string currentHeartbeatData = string.Empty;
+
+            if (heartbeatSignal.Type == ModbusDataType.Coil)
+            {
+                bool[] heartbeatData;
+                if (lineMODBUSClient.ReadCoils(heartbeatSignal.Address, heartbeatSignal.Count, out heartbeatData) && heartbeatData.Length > 0)
+                {
+                    currentHeartbeatData = heartbeatData[0] ? "1" : "0";
+                }
+            }
+            else if (heartbeatSignal.Type == ModbusDataType.DiscreteInput)
+            {
+                bool[] heartbeatData;
+                if (lineMODBUSClient.ReadDiscreteInputs(heartbeatSignal.Address, heartbeatSignal.Count, out heartbeatData) && heartbeatData.Length > 0)
+                {
+                    currentHeartbeatData = heartbeatData[0] ? "1" : "0";
+                }
+            }
+            else if (heartbeatSignal.Type == ModbusDataType.HoldingRegister)
+            {
+                ushort[] heartbeatData;
+                if (lineMODBUSClient.ReadHoldingRegisters(heartbeatSignal.Address, heartbeatSignal.Count, out heartbeatData) && heartbeatData.Length > 0)
+                {
+                    currentHeartbeatData = heartbeatData[0].ToString();
+                }
+            }
+            else if (heartbeatSignal.Type == ModbusDataType.InputRegister)
+            {
+                ushort[] heartbeatData;
+                if (lineMODBUSClient.ReadInputRegisters(heartbeatSignal.Address, heartbeatSignal.Count, out heartbeatData) && heartbeatData.Length > 0)
+                {
+                    currentHeartbeatData = heartbeatData[0].ToString();
+                }
+            }
+
+            if (currentHeartbeatData == "0" || currentHeartbeatData == "1")
+            {
+                if (lastMODBUSHeartbeatChangedTime == DateTime.MinValue || lastMODBUSHeartbeatData != currentHeartbeatData)
+                {
+                    lastMODBUSHeartbeatData = currentHeartbeatData;
+                    lastMODBUSHeartbeatChangedTime = DateTime.Now;
+                }
+            }
+
+            return lastMODBUSHeartbeatChangedTime != DateTime.MinValue && lastMODBUSHeartbeatChangedTime >= DateTime.Now.AddSeconds(-3);
+        }
+
+
+        /// <summary>
+        /// MODBUS 서버에 연결 시도
+        /// </summary>
+        /// <param name="ip">연결 시도할 MODBUS 서버의 IP주소</param>
+        /// <param name="port">연결 시도할 MODBUS 서버의 포트번호</param>
+        internal void ConnectToServer(string ip, int port)
+        {
+            lineMODBUSClient.Open(ip, port, DefaultSlaveId);
+        }
+
+        /// <summary>
+        /// MODBUS 서버로부터 연결 해제
+        /// </summary>
+        internal void DisconnectFromServer()
+        {
+            MiddlewareData.IsMODBUSServerConnected = false;
+            MiddlewareData.IsMODBUSLinePLCConnected = false;
+            MiddlewareData.IsMODBUSPLCSynchronized = false;
+            isEnabledMODBUSConnectionTask = false;
+            isEnabledMODBUSReservationTask = false;
+
+            if (lineMODBUSClient.IsActive)
+            {
+                lineMODBUSClient.Close();
+            }
+        }
+
+        /// <summary>
+        /// Polling에 사용하고자 하는 MODBUS Item 추가
+        /// </summary>
+        internal void AddPollingItem()
+        {
+            try
+            {
+                foreach (ModbusPLCData plcdata in linePLCPollingItems)
+                {
+                    lineMODBUSClient.AddPollingItem(plcdata.Type.ToString(), plcdata.Address, plcdata.Count);
+                }
+            }
+            catch (Exception e)
+            {
+                MODBUSErrorOccur?.Invoke(this, new ExceptionEventArgs(e));
+            }
+        }
+
+        /// <summary>
+        /// MODBUS 서버에 데이터 쓰기
+        /// </summary>
+        /// <param name="plcdata">MODBUS 서버에 Write할 Data</param>
+        internal void WriteValue(ModbusPLCData plcdata)
+        {
+            if (linePLCData1.Type == plcdata.Type && linePLCData1.Address == plcdata.Address && linePLCData1.Count == plcdata.Count)
+            {
+                if (plcdata.Type == ModbusDataType.Coil)
+                {
+                    if (plcdata.Count <= 1)
+                        lineMODBUSClient.WriteSingleCoil(plcdata.Address, ParseBoolValue(Convert.ToString(plcdata.Data)));
+                    else
+                        lineMODBUSClient.WriteMultipleCoils(plcdata.Address, GetBoolValues(plcdata.Data));
+                }
+                else if (plcdata.Type == ModbusDataType.HoldingRegister)
+                {
+                    if (plcdata.Count <= 1)
+                        lineMODBUSClient.WriteSingleRegister(plcdata.Address, ParseUshortValue(Convert.ToString(plcdata.Data)));
+                    else
+                        lineMODBUSClient.WriteMultipleRegisters(plcdata.Address, GetUshortValues(plcdata.Data));
+                }
+                else
+                {
+                    MODBUSErrorOccur?.Invoke(this, new ExceptionEventArgs(new InvalidOperationException("읽기 전용 MODBUS 데이터 영역에는 Write할 수 없습니다.")));
+                }
+            }
+        }
+
+        /// <summary>
+        /// MODBUS 서버에 연결 성공했을 때 발생하는 이벤트
+        /// </summary>
+        private void MODBUSClient_Connect(object sender, ConnectEventArgs e)
+        {
+            MiddlewareData.IsMODBUSServerConnected = true;
+            isEnabledMODBUSConnectionTask = true;
+            isEnabledMODBUSReservationTask = true;
+
+            //lastMODBUSHeartbeatData = string.Empty;
+            //lastMODBUSHeartbeatChangedTime = DateTime.MinValue;
+
+            // 실시간 PLC와 MODBUS 서버의 연결 상태 확인
+            Task.Factory.StartNew(async () =>
+            {
+                while (isEnabledMODBUSConnectionTask)
+                {
+                    await Task.Delay(500);
+                    try
+                    {
+                        if (MiddlewareData.IsMODBUSServerConnected)
+                        {
+                            if (!MiddlewareData.IsMODBUSLinePLCConnected)
+                            {
+                                MiddlewareData.IsMODBUSPLCSynchronized = true;
+                                MiddlewareData.IsMODBUSLinePLCConnected = true;
+                                MODBUSPLCConnectionChange?.Invoke(this, "Line");
+                                lock (MiddlewareData.MODBUSPLCDataListLock)
+                                {
+                                    if (MiddlewareDataStore.MODBUSPLCTemporaryList.Count > 0)
+                                    {
+                                        for (int i = 0; i < MiddlewareDataStore.MODBUSPLCTemporaryList.Count; i++)
+                                        {
+                                            MiddlewareDataStore.MODBUSPLCDataList.Insert(i, MiddlewareDataStore.MODBUSPLCTemporaryList[i]);
+                                        }
+
+                                        MiddlewareDataStore.MODBUSPLCTemporaryList.Clear();
+                                        MiddlewareDataStore.Save();
+                                    }
+                                }
+                                MiddlewareData.IsMODBUSPLCSynchronized = false;
+                            }
+
+                            lineMODBUSServerStatusData = !lineMODBUSServerStatusData;
+                        }
+                        else
+                        {
+                            if (MiddlewareData.IsMODBUSLinePLCConnected)
+                            {
+                                MiddlewareData.IsMODBUSLinePLCConnected = false;
+                                MiddlewareData.IsMODBUSPLCSynchronized = false;
+                                MODBUSPLCConnectionChange?.Invoke(this, "Line");
+                                MiddlewareDataStore.Save();
+                            }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        MODBUSErrorOccur?.Invoke(this, new ExceptionEventArgs(ex));
+                    }
+                }
+            });
+            // 예약된 MODBUS Data Write 처리
+            Task.Factory.StartNew(async () =>
+            {
+                while (isEnabledMODBUSReservationTask)
+                {
+                    await Task.Delay(100);
+                    try
+                    {
+                        if (MiddlewareData.IsMODBUSServerConnected && !MiddlewareData.IsMODBUSPLCSynchronized)
+                        {
+                            if (MiddlewareData.IsMODBUSLinePLCConnected)
+                            {
+                                lock (MiddlewareData.MODBUSPLCDataListLock)
+                                {
+                                    if (MiddlewareDataStore.MODBUSPLCDataList.Count > 0)
+                                    {
+                                        ModbusPLCData plcdata = MiddlewareDataStore.MODBUSPLCDataList[0];
+                                        MiddlewareDataStore.MODBUSPLCTemporaryList.Add(plcdata);
+                                        MiddlewareDataStore.MODBUSPLCDataList.RemoveAt(0);
+
+                                        WriteValue(plcdata);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        MODBUSErrorOccur?.Invoke(this, new ExceptionEventArgs(ex));
+                    }
+                }
+            });
+
+            MODBUSConnect?.Invoke(sender, e);
+        }
+
+        /// <summary>
+        /// MODBUS 서버에 데이터를 전송 완료했을 때 발생하는 이벤트
+        /// </summary>
+        private void MODBUSClient_Write(object sender, MODBUSWriteEventArgs e)
+        {
+            if (Enum.TryParse(e.Type, true, out ModbusDataType type) && (type == ModbusDataType.Coil || type == ModbusDataType.HoldingRegister))
+            {
+                try
+                {
+                    object lineData = type == ModbusDataType.HoldingRegister ? ParseUshortValue(e.Data) : ParseBoolValue(e.Data);
+                    if (MiddlewareDataStore.MODBUSPLCTemporaryList.Contains(type, e.Address, e.Count, lineData))
+                    {
+                        MiddlewareDataStore.MODBUSPLCTemporaryList.Remove(type, e.Address, e.Count, lineData);
+                        MiddlewareDataStore.Save();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MODBUSErrorOccur?.Invoke(this, new ExceptionEventArgs(ex));
+                }
+            }
+            MODBUSWrite?.Invoke(sender, e);
+        }
+
+        /// <summary>
+        /// MODBUS 서버로부터 데이터를 수신 완료했을 때 발생하는 이벤트
+        /// </summary>
+        private void MODBUSClient_Read(object sender, MODBUSReadEventArgs e)
+        {
+            if (e.Data != "(null)")
+            {
+                // Polling 항목별 이전 수신값을 비교해 동일 데이터 반복 전달 방지
+                var key = (e.Type, e.Address, e.Count);
+
+                lock (MiddlewareData.MODBUSReadLock)
+                {
+                    if (!lastMODBUSReadData.TryGetValue(key, out string previousData) || previousData != e.Data)
+                    {
+                        lastMODBUSReadData[key] = e.Data;
+
+                        // 최초 수신 또는 실제 데이터 변경 시에만 전달
+                        MODBUSRead?.Invoke(sender, e);
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// MODBUS 서버로부터 연결 해제됐을 때 발생하는 이벤트
+        /// </summary>
+        private void MODBUSClient_Disconnect(object sender, DisconnectEventArgs e)
+        {
+            MiddlewareData.IsMODBUSServerConnected = false;
+            MiddlewareData.IsMODBUSLinePLCConnected = false;
+            MiddlewareData.IsMODBUSPLCSynchronized = false;
+            isEnabledMODBUSConnectionTask = false;
+            isEnabledMODBUSReservationTask = false;
+            MODBUSPLCConnectionChange?.Invoke(this, "Line");
+            MODBUSDisconnect?.Invoke(sender, e);
+        }
+
+        /// <summary>
+        /// MODBUS 서버로부터 연결이 거부됐을 때 발생하는 이벤트
+        /// </summary>
+        private void MODBUSClient_ConnectionRefuse(object sender, ConnectionRefusedEventArgs e)
+        {
+            MiddlewareData.IsMODBUSServerConnected = false;
+            MiddlewareData.IsMODBUSLinePLCConnected = false;
+            MiddlewareData.IsMODBUSPLCSynchronized = false;
+            isEnabledMODBUSConnectionTask = false;
+            isEnabledMODBUSReservationTask = false;
+            MODBUSPLCConnectionChange?.Invoke(this, "Line");
+            MODBUSConnectionRefuse?.Invoke(sender, e);
+        }
+
+        /// <summary>
+        /// MODBUS 통신에서 예외가 발생했을 때 발생하는 이벤트
+        /// </summary>
+        private void MODBUSClient_ErrorOccur(object sender, ExceptionEventArgs e)
+        {
+            MODBUSErrorOccur?.Invoke(sender, e);
+        }
+        #endregion
+    }
+}

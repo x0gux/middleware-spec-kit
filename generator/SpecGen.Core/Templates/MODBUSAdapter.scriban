@@ -1,0 +1,239 @@
+using Core.Network;
+using System;
+using System.Collections.Generic;
+
+namespace {{ spec.meta.rootNamespace }}
+{
+    /// <summary>
+    /// MODBUS Adapter
+    /// </summary>
+    internal class MODBUSAdapter : IModbusPort
+    {
+        private readonly MODBUSClient modbusClient = new();
+
+        public event EventHandler<ConnectEventArgs> MODBUSConnect;
+
+        public event EventHandler<string> MODBUSPLCConnectionChange;
+
+        private readonly HashSet<string> initialReadKeys = new();
+
+        public event EventHandler<MODBUSWriteEventArgs> MODBUSWrite;
+
+        public event EventHandler<MODBUSReadEventArgs> MODBUSRead;
+
+        public event EventHandler<DisconnectEventArgs> MODBUSDisconnect;
+
+        public event EventHandler<ConnectionRefusedEventArgs> MODBUSConnectionRefuse;
+
+        public event EventHandler<ExceptionEventArgs> MODBUSErrorOccur;
+
+
+        public string modbusServerIPAddress { get; set; }
+
+        public int modbusServerPort { get; set; }
+
+
+        //writelogic 활성화 시 필요한 PLC 데이터 타입, 주소, 카운트 정보
+        public ModbusDataType PLC_DataType1 { get => modbusClient.PLC_DataType1; }
+
+        public ushort PLC_Address1 { get => modbusClient.PLC_Address1; }
+
+        public ushort PLC_Count1 { get => modbusClient.PLC_Count1; }
+
+        public ModbusDataType PLC_DataType2 { get => modbusClient.PLC_DataType2; }
+
+        public ushort PLC_Address2 { get => modbusClient.PLC_Address2; }
+
+        public ushort PLC_Count2 { get => modbusClient.PLC_Count2; }
+
+
+
+
+
+        /// <summary>
+        /// MODBUS 서버 연결 및 PLC 데이터 Polling 등록
+        /// </summary>
+        public void ConnectToMODBUSServer(string ip, int port)
+        {
+            modbusServerIPAddress = ip;
+            modbusServerPort = port;
+            modbusClient.ConnectToServer(ip, port);
+            if (MiddlewareData.IsMODBUSServerConnected)
+                modbusClient.AddPollingItem();
+        }
+
+        /// <summary>
+        /// MODBUS 서버와 연결 해제
+        /// </summary>
+        public void DisconnectFromMODBUSServer()
+        {
+            modbusClient.DisconnectFromServer();
+        }
+
+        /// <summary>
+        /// MODBUSAdapter 클래스 초기화
+        /// </summary>
+        internal MODBUSAdapter()
+        {
+            InitializeMODBUS();
+        }
+
+        /// <summary>
+        /// 이벤트 구독 해제. 연결 종료는 Orchestrator에서 별도로 호출한다.
+        /// </summary>
+        public void Stop()
+        {
+            ExcludeMODBUS();
+        }
+
+        /// <summary>
+        /// MODBUS 클라이언트 이벤트 구독
+        /// </summary>
+        private void InitializeMODBUS()
+        {
+            modbusClient.MODBUSConnect += MODBUSClient_MODBUSConnect;
+            modbusClient.MODBUSPLCConnectionChange += MODBUSClient_PLCConnectionChange;
+            modbusClient.MODBUSWrite += MODBUSClient_MODBUSWrite;
+            modbusClient.MODBUSRead += MODBUSClient_MODBUSRead;
+            modbusClient.MODBUSDisconnect += MODBUSClient_MODBUSDisconnect;
+            modbusClient.MODBUSConnectionRefuse += MODBUSClient_MODBUSConnectionRefuse;
+            modbusClient.MODBUSErrorOccur += MODBUSClient_MODBUSErrorOccur;
+        }
+
+        /// <summary>
+        /// MODBUS 클라이언트 이벤트 구독 해제
+        /// </summary>
+        private void ExcludeMODBUS()
+        {
+            modbusClient.MODBUSConnect -= MODBUSClient_MODBUSConnect;
+            modbusClient.MODBUSPLCConnectionChange -= MODBUSClient_PLCConnectionChange;
+            modbusClient.MODBUSWrite -= MODBUSClient_MODBUSWrite;
+            modbusClient.MODBUSRead -= MODBUSClient_MODBUSRead;
+            modbusClient.MODBUSDisconnect -= MODBUSClient_MODBUSDisconnect;
+            modbusClient.MODBUSConnectionRefuse -= MODBUSClient_MODBUSConnectionRefuse;
+            modbusClient.MODBUSErrorOccur -= MODBUSClient_MODBUSErrorOccur;
+        }
+
+        /// <summary>
+        /// PLC 신호 파싱 함수
+        /// </summary>
+        private static bool ParseBoolOrUshort(string signal)
+        {
+            if (ushort.TryParse(signal, out ushort value))
+                return value != 0;
+
+            if (bool.TryParse(signal, out bool result))
+                return result;
+
+            return false;
+        }
+
+        /// <summary>
+        /// MODBUS PLC 쓰기 데이터를 전송 대기 목록에 등록
+        /// </summary>
+        public void EnqueueWrite(ModbusDataType type, ushort address, ushort count, object data)
+        {
+            lock (MiddlewareData.MODBUSPLCDataListLock)
+            {
+                MiddlewareDataStore.MODBUSPLCDataList.Add(type, address, count, data);
+            }
+            MiddlewareDataStore.Save();
+        }
+
+        /// <summary>
+        /// MODBUS 연결 이벤트 전달
+        /// </summary>
+        private void MODBUSClient_MODBUSConnect(object sender, ConnectEventArgs e)
+        {
+            MODBUSConnect?.Invoke(sender, e);
+        }
+
+        /// <summary>
+        /// MODBUS PLC 연결 상태 변경 이벤트 전달
+        /// </summary>
+        private void MODBUSClient_PLCConnectionChange(object sender, string e)
+        {
+            MODBUSPLCConnectionChange?.Invoke(sender, e);
+        }
+
+        /// <summary>
+        /// MODBUS 데이터 쓰기 이벤트 전달
+        /// </summary>
+        private void MODBUSClient_MODBUSWrite(object sender, MODBUSWriteEventArgs e)
+        {
+            MODBUSWrite?.Invoke(sender, e);
+        }
+
+        /// <summary>
+        /// MODBUS 수신 데이터의 PLC 신호 반영 및 이벤트 전달
+        /// </summary>
+        private void MODBUSClient_MODBUSRead(object sender, MODBUSReadEventArgs e)
+        {
+            try
+            {
+                // 데이터 타입·주소·개수로 PLC 신호를 구분하고 첫 번째 수신값 반영
+                if (e.Data != "(null)" && e.Type == modbusClient.PLC_DataType1.ToString() && e.Address == modbusClient.PLC_Address1 && e.Count == modbusClient.PLC_Count1)
+                {
+                    bool data = ParseBoolOrUshort(e.Data.Split(',')[0]);
+
+                    // 신호가 변경된 경우에만 라인 상태와 설정 갱신
+                    if (MiddlewareDataStore.LineData.MODBUSSignal1 != data)
+                    {
+                        lock (MiddlewareData.LineDataLock)
+                        {
+                            MiddlewareDataStore.LineData.MODBUSSignal1 = data;
+                        }
+
+                        MiddlewareDataStore.Save();
+                    }
+                }
+                else if (e.Data != "(null)" && e.Type == modbusClient.PLC_DataType2.ToString() && e.Address == modbusClient.PLC_Address2 && e.Count == modbusClient.PLC_Count2)
+                {
+                    bool data = ParseBoolOrUshort(e.Data.Split(',')[0]);
+
+                    if (MiddlewareDataStore.LineData.MODBUSSignal2 != data)
+                    {
+                        lock (MiddlewareData.LineDataLock)
+                        {
+                            MiddlewareDataStore.LineData.MODBUSSignal2 = data;
+                        }
+
+                        MiddlewareDataStore.Save();
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MODBUSErrorOccur?.Invoke(this, new ExceptionEventArgs(ex));
+            }
+            finally
+            {
+                MODBUSRead?.Invoke(sender, e);
+            }
+        }
+
+        /// <summary>
+        /// MODBUS 연결 해제 이벤트 전달
+        /// </summary>
+        private void MODBUSClient_MODBUSDisconnect(object sender, DisconnectEventArgs e)
+        {
+            MODBUSDisconnect?.Invoke(sender, e);
+        }
+
+        /// <summary>
+        /// MODBUS 연결 거부 이벤트 전달
+        /// </summary>
+        private void MODBUSClient_MODBUSConnectionRefuse(object sender, ConnectionRefusedEventArgs e)
+        {
+            MODBUSConnectionRefuse?.Invoke(sender, e);
+        }
+
+        /// <summary>
+        /// MODBUS 통신 예외 이벤트 전달
+        /// </summary>
+        private void MODBUSClient_MODBUSErrorOccur(object sender, ExceptionEventArgs e)
+        {
+            MODBUSErrorOccur?.Invoke(sender, e);
+        }
+    }
+}

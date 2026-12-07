@@ -1,0 +1,411 @@
+using System;
+using System.Collections.Generic;
+using Core.Network;
+
+using System.Threading.Tasks;
+
+// 작성 가이드
+// "수정"으로 표기된 구간에서 라인 수가 증가할 경우, 동일한 형식으로 라인을 추가하여 수정
+// 필드 뒤에 "수정"으로 표기된 부분은 추가된 필드 수에 맞춰 동일한 형식으로 확장하여 적용
+// 변수 뒤에 "수정"으로 표기된 부분은 OR 조건을 사용하여 추가
+// if 조건문 뒤에 "수정"으로 표기된 부분은 else if 문을 사용하여 추가
+// try-catch 문 뒤에 "수정"으로 표기된 부분은 라인 변수나 필드를 제외하고 동일한 형식의 try-catch 문을 라인 수 만큼 추가하여 적용
+// 기타 키워드나 구문 뒤에 "수정"으로 표기된 부분은 동일한 형식의 키워드와 구문을 추가하여 적용
+// 예시가 필요한 코드는 "수정" 으로 표기된 부분 아래에 별도로 기재함
+
+namespace {{ spec.meta.rootNamespace }}
+{
+    /// <summary>
+    /// OPCUA PLC 데이터 송수신 Client
+    /// </summary>
+    internal class OPCUAClient
+    {
+        #region 변수
+        private readonly Core.Network.OPCUA.OPCUAClient lineOPCUAClient = new();   //라인 분리 시 필드 선언 추가 (수정) 
+
+        #region Tag 변수
+        private const string LinePLCAddress = "PLC#[PLC]";   //라인 분리 시 추가 (수정)
+
+        internal HashSet<string> LinePLCSubscription = new HashSet<string>(); //라인 분리 시 추가 (수정)
+        #endregion
+
+        #region 라인 PLC 신호
+        internal string PLC_Node1ID { get; private set; } = $"{LinePLCAddress}Tag_Value1";
+
+        internal string PLC_Node2ID { get; private set; } = $"{LinePLCAddress}Tag_Value2";
+
+
+        //하트 비트 신호 PLC 연결 상태 감시
+        internal string PLC_HeartbeatID { get; private set; } = $"{LinePLCAddress}Tag_Heartbeat";
+
+        //태그 값 작성 예시 PLC 신호 증가 할 때마다 아래에 계속 추가 (수정)
+        #endregion
+
+
+        /// <summary>
+        /// 네임스페이스 인덱스
+        /// </summary>
+        internal ushort NamespaceIndex { get; set; } = 2;
+
+        /// <summary>
+        /// Subscription에 사용할 서버 Item 목록
+        /// </summary>
+        internal HashSet<string> SubscriptionItems { get; } = new HashSet<string>();
+
+        /// <summary>
+        /// OPCUA 서버에 연결 성공했을 때 발생시킬 이벤트
+        /// </summary>
+        internal event EventHandler<ConnectEventArgs> OPCUAConnect;
+        /// <summary>
+        /// PLC 연결 상태가 바뀔 때 발생시킬 이벤트
+        /// </summary>
+        internal event EventHandler<string> OPCUAPLCConnectionChange;
+        /// <summary>
+        /// OPCUA 서버에 데이터를 전송 완료했을 때 발생시킬 이벤트
+        /// </summary>
+        internal event EventHandler<OPCUAWriteEventArgs> OPCUAWrite;
+        /// <summary>
+        /// OPCUA 서버에서 데이터를 수신 완료했을 때 발생시킬 이벤트
+        /// </summary>
+        internal event EventHandler<OPCUAReadEventArgs> OPCUARead;
+        /// <summary>
+        /// OPCUA 서버로부터 연결 해제됐을 때 발생시킬 이벤트
+        /// </summary>
+        internal event EventHandler<DisconnectEventArgs> OPCUADisconnect;
+        /// <summary>
+        /// OPCUA 서버로부터 연결이 거부됐을 때 발생시킬 이벤트
+        /// </summary>
+        internal event EventHandler<ConnectionRefusedEventArgs> OPCUAConnectionRefuse;
+        /// <summary>
+        /// OPCUA 통신에서 예외가 발생되었을 때 발생시킬 이벤트
+        /// </summary>
+        internal event EventHandler<ExceptionEventArgs> OPCUAErrorOccur;
+
+        /// <summary>
+        /// OPCUA에 연결된 PLC들의 연결 상태를 확인하기 위한 Task 실행 변수
+        /// </summary>
+        private bool isEnabledOPCUAConnectionTask = false;
+        /// <summary>
+        /// 예약된 PLC Data Write 수행 Task 실행 변수
+        /// </summary>
+        private bool isEnabledOPCUAReservationTask = false;
+        /// <summary>
+        /// PLC에 Write할 Operation Server(This Program)의 연결 상태 데이터
+        /// </summary>
+        private bool lineOPCUAServerStatusData = false;
+
+        //하트 비트 신호 감시를 위한 변수
+        private string lastOPCUAHeartbeatData = string.Empty;
+        private DateTime lastOPCUAHeartbeatChangedTime = DateTime.MinValue;
+
+
+        #endregion
+
+        #region 함수
+        /// <summary>
+        /// OPCUAClient 클래스를 초기화
+        /// </summary>
+        internal OPCUAClient()
+        {
+            lineOPCUAClient.Connected += OPCUAClient_Connect;
+            lineOPCUAClient.Write += OPCUAClient_Write;
+            lineOPCUAClient.Read += OPCUAClient_Read;
+            lineOPCUAClient.Disconnected += OPCUAClient_Disconnect;
+            lineOPCUAClient.ConnectionRefused += OPCUAClient_ConnectionRefuse;
+            lineOPCUAClient.ErrorOccurred += OPCUAClient_ErrorOccur;
+            //라인 분리 시 늘어난 필드만큼 추가 (수정)
+            #region Line
+            LinePLCSubscription.Add(PLC_Node1ID);
+            LinePLCSubscription.Add(PLC_Node2ID);
+            LinePLCSubscription.Add(PLC_HeartbeatID);
+            // Plc 신호 증가 시 추가  (수정) 
+            #endregion
+
+        }
+        /// <summary>
+        /// PLC 신호 파싱 함수
+        /// </summary>
+        //특정 PLC에서 boolean값이 string으로 들어오는 경우가 있음.
+        //따라서 이를 파싱하는 헬퍼 메소드
+        private static bool ParseBoolValue(string signal)
+        {
+            if (int.TryParse(signal, out int n))
+                return n != 0;
+
+            if (bool.TryParse(signal, out bool b))
+                return b;
+
+            return false;
+        }
+
+        ///<summary>
+        ///하트비트 신호 감시 함수
+        /// </summary>
+        // 사용 시 opcuaconnect 변수에 && 조건으로 추가
+        private bool IsPLCHeartbeatAlive(string heartbeatNodeID)
+        {
+            string heartbeatData;
+
+            if (ReadValue(heartbeatNodeID, out heartbeatData))
+            {
+                if (heartbeatData == "0" || heartbeatData == "1")
+                {
+                    if (lastOPCUAHeartbeatChangedTime == DateTime.MinValue ||
+                        lastOPCUAHeartbeatData != heartbeatData)
+                    {
+                        lastOPCUAHeartbeatData = heartbeatData;
+                        lastOPCUAHeartbeatChangedTime = DateTime.Now;
+                    }
+                }
+            }
+
+            return lastOPCUAHeartbeatChangedTime != DateTime.MinValue && lastOPCUAHeartbeatChangedTime >= DateTime.Now.AddSeconds(-3);
+        }
+
+
+        /// <summary>
+        /// OPCUA 서버에 연결 시도
+        /// </summary>
+        /// <param name="endpointurl">연결 시도할 OPCUA 서버의 IP주소 및 포트번호</param>
+        internal void ConnectToServer(string endpointurl) //plc 포트가 다를 경우 추가 (수정)
+        {
+            lineOPCUAClient.Open(endpointurl);
+            //라인 분리 시 늘어난 필드만큼 추가  (수정)
+        }
+
+        /// <summary>
+        /// 지정한 OPCUA 서버 연결 시도
+        /// </summary>
+        internal void ConnectToServer(string endpointurl1, string endpointurl2) //plc 포트가 다를 경우 추가 (수정)
+        {
+            lineOPCUAClient.Open(endpointurl1); //라인 분리 시 늘어난 필드만큼 추가  (수정) 
+            /*예시
+            lineOPCUAClient.Open(endpointurl2);   //lineOPCUAClient는 다르게
+            */
+        }
+        /// <summary>
+        /// OPCUA 서버로부터 연결 해제
+        /// </summary>
+        internal void DisconnectFromServer()
+        {
+            MiddlewareData.IsOPCUAServerConnected = false;
+            isEnabledOPCUAConnectionTask = false;
+            isEnabledOPCUAReservationTask = false;
+            lineOPCUAClient.Close();
+            //라인 분리 시 추가 (수정)
+        }
+        /// <summary>
+        /// Subscription에 사용하고자 하는 서버 Item 추가
+        /// </summary>
+        /// <param name="nodeid">추가할 Item의 Node ID</param>
+        internal void SubscriptionAddItem()
+        {
+            try
+            {
+                foreach (var nodeid in LinePLCSubscription)
+                {
+                    lineOPCUAClient.SubscriptionAddItem(nodeid, NamespaceIndex);
+                }
+                lineOPCUAClient.SubscriptionApplyChanges();
+            }
+            catch (Exception e) { OPCUAErrorOccur?.Invoke(this, new ExceptionEventArgs(e)); }
+            //라인 분리 시 추가 (수정)
+        }
+        /// <summary>
+        /// OPCUA 서버에서 특정 데이터 읽기
+        /// </summary>
+        /// <param name="nodeid">데이터를 읽을 Item의 Node ID</param>
+        /// <param name="data">가져온 데이터를 저장할 변수</param>
+        /// <returns>데이터 읽기 성공 여부</returns>
+        internal bool ReadValue(string nodeid, out string data)
+        {
+            data = string.Empty;
+            if (nodeid.Contains(LinePLCAddress)) return lineOPCUAClient.ReadValue(nodeid, NamespaceIndex, out data);
+            //라인 분리 시 추가 (수정)
+            else return false;
+        }
+
+        /// <summary>
+        /// OPCUA 서버에 데이터 쓰기
+        /// </summary>
+        /// <param name="nodeid">데이터를 쓸 OPCUA 서버의 NodeID</param>
+        /// <param name="data">OPCUA 서버에 쓸 Data</param>
+        internal void WriteValue(OpcuaPLCData plcdata)
+        {
+            if (plcdata.NodeID.Contains(LinePLCAddress))
+            {
+                lineOPCUAClient.WriteValue(plcdata.NodeID, NamespaceIndex, plcdata.Data);
+            }
+            //라인 분리 시 추가 (수정)
+        }
+        /// <summary>
+        /// OPCUA 서버에 연결 성공했을 때 발생하는 이벤트
+        /// </summary>
+        private void OPCUAClient_Connect(object sender, ConnectEventArgs e)
+        {
+
+            //라인 분리 시 추가 (수정)
+            MiddlewareData.IsOPCUAServerConnected = true;
+            isEnabledOPCUAConnectionTask = true;
+            isEnabledOPCUAReservationTask = true;
+
+            //lastOPCUAHeartbeatData = string.Empty;
+            //lastOPCUAHeartbeatChangedTime = DateTime.MinValue;
+
+            // 실시간 PLC의 OPCUA 서버와 연결 상태 확인
+            Task.Factory.StartNew(async () =>
+            {
+                while (isEnabledOPCUAConnectionTask)
+                {
+                    await Task.Delay(500);
+                    try
+                    {
+                        if (MiddlewareData.IsOPCUAServerConnected)
+                        {
+                            if (!MiddlewareData.IsOPCUALinePLCConnected)
+                            {
+                                MiddlewareData.IsOPCUAPLCSynchronized = true;
+                                MiddlewareData.IsOPCUALinePLCConnected = true;
+                                OPCUAPLCConnectionChange?.Invoke(this, "Line");
+                                lock (MiddlewareData.OPCUAPLCDataListLock)
+                                {
+                                    if (MiddlewareDataStore.OPCUAPLCTemporaryList.Count > 0)
+                                    {
+                                        for (int i = 0; i < MiddlewareDataStore.OPCUAPLCTemporaryList.Count; i++)
+                                        {
+                                            MiddlewareDataStore.OPCUAPLCDataList.Insert(i, MiddlewareDataStore.OPCUAPLCTemporaryList[i]);
+                                        }
+
+                                        MiddlewareDataStore.OPCUAPLCTemporaryList.Clear();
+                                        MiddlewareDataStore.Save();
+                                    }
+                                }
+                                MiddlewareData.IsOPCUAPLCSynchronized = false;
+                            }
+                            lineOPCUAServerStatusData = !lineOPCUAServerStatusData;
+                        }
+                        else
+                        {
+                            if (MiddlewareData.IsOPCUALinePLCConnected)
+                            {
+                                MiddlewareData.IsOPCUALinePLCConnected = false;
+                                MiddlewareData.IsOPCUAPLCSynchronized = false;
+                                OPCUAPLCConnectionChange?.Invoke(this, "Line");
+                                MiddlewareDataStore.Save();
+                            }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        OPCUAErrorOccur?.Invoke(this, new ExceptionEventArgs(ex));
+                    }
+                }
+            });
+            // 예약된 PLC Data Write 처리
+            Task.Factory.StartNew(async () =>
+            {
+                while (isEnabledOPCUAReservationTask)
+                {
+                    await Task.Delay(100);
+                    try
+                    {
+                        if (MiddlewareData.IsOPCUAServerConnected && !MiddlewareData.IsOPCUAPLCSynchronized)
+                        {
+                            if (MiddlewareData.IsOPCUALinePLCConnected)
+                            {
+                                lock (MiddlewareData.OPCUAPLCDataListLock)
+                                {
+                                    if (MiddlewareDataStore.OPCUAPLCDataList.Count > 0)
+                                    {
+                                        OpcuaPLCData plcdata = MiddlewareDataStore.OPCUAPLCDataList[0];
+                                        MiddlewareDataStore.OPCUAPLCTemporaryList.Add(plcdata);
+                                        MiddlewareDataStore.OPCUAPLCDataList.RemoveAt(0);
+
+                                        WriteValue(plcdata);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        OPCUAErrorOccur?.Invoke(this, new ExceptionEventArgs(ex));
+                    }
+                }
+            });
+            // 라인 분리 시 2개 Task.run 추가 (수정)
+
+            OPCUAConnect?.Invoke(sender, e);
+        }
+
+        /// <summary>
+        /// OPCUA 서버에 데이터를 전송 완료했을 때 발생하는 이벤트
+        /// </summary>
+        private void OPCUAClient_Write(object sender, OPCUAWriteEventArgs e)
+        {
+            if (e.NodeId.Contains(LinePLCAddress))
+            {
+                try
+                {
+                    int lineData = int.TryParse(e.Data, out int parsedInt) ? parsedInt : (ParseBoolValue(e.Data) ? 1 : 0);
+                    if (MiddlewareDataStore.OPCUAPLCTemporaryList.Contains(e.NodeId, lineData))
+                    {
+                        MiddlewareDataStore.OPCUAPLCTemporaryList.Remove(e.NodeId, lineData);
+                        MiddlewareDataStore.Save();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    OPCUAErrorOccur?.Invoke(this, new ExceptionEventArgs(ex));
+                }
+            }
+            //라인 분리 시 추가 (수정)
+            OPCUAWrite?.Invoke(sender, e);
+        }
+
+        /// <summary>
+        /// OPCUA 서버로부터 데이터를 수신 완료했을 때 발생하는 이벤트
+        /// </summary>
+        private void OPCUAClient_Read(object sender, OPCUAReadEventArgs e)
+        {
+            OPCUARead?.Invoke(sender, e);
+        }
+        /// <summary>
+        /// OPCUA 서버로부터 연결 해제됐을 때 발생하는 이벤트
+        /// </summary>
+        private void OPCUAClient_Disconnect(object sender, DisconnectEventArgs e)
+        {
+            MiddlewareData.IsOPCUAServerConnected = false;
+            MiddlewareData.IsOPCUALinePLCConnected = false;
+            MiddlewareData.IsOPCUAPLCSynchronized = false;
+            isEnabledOPCUAConnectionTask = false;
+            isEnabledOPCUAReservationTask = false;
+            OPCUAPLCConnectionChange?.Invoke(this, "Line");
+            OPCUADisconnect?.Invoke(sender, e);
+        }
+
+        /// <summary>
+        /// OPCUA 서버로부터 연결이 거부됐을 때 발생하는 이벤트
+        /// </summary>
+        private void OPCUAClient_ConnectionRefuse(object sender, ConnectionRefusedEventArgs e)
+        {
+            MiddlewareData.IsOPCUAServerConnected = false;
+            MiddlewareData.IsOPCUALinePLCConnected = false;
+            MiddlewareData.IsOPCUAPLCSynchronized = false;
+            isEnabledOPCUAConnectionTask = false;
+            isEnabledOPCUAReservationTask = false;
+            OPCUAPLCConnectionChange?.Invoke(this, "Line");
+            OPCUAConnectionRefuse?.Invoke(sender, e);
+            //ConnectToServer($"{e.IP}:{e.Port}");
+            // 포트가 두 개일 경우 2개 인자를 사용하는 ConnectToServer 호출  (수정)
+        }
+        /// <summary>
+        /// OPCUA 통신에서 예외가 발생되었을 때 발생하는 이벤트
+        /// </summary>
+        private void OPCUAClient_ErrorOccur(object sender, ExceptionEventArgs e)
+        {
+            OPCUAErrorOccur?.Invoke(sender, e);
+        }
+        #endregion
+    }
+}

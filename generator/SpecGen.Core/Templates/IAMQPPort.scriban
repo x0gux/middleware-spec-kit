@@ -1,0 +1,87 @@
+﻿
+using Core.Network;
+using System;
+
+namespace {{ spec.meta.rootNamespace }}
+{
+    /// <summary>
+    /// AMQP 연결 및 메시지 송수신 인터페이스
+    /// </summary>
+    internal interface IAMQPPort
+    {
+        event EventHandler<ConnectEventArgs> AMQPConnect;
+        event EventHandler<DisconnectEventArgs> AMQPDisconnect;
+        event EventHandler<ConnectionRefusedEventArgs> AMQPConnectionRefuse;
+        event EventHandler<AMQPConsumerEventArgs> AMQPSubscribed;
+        event EventHandler<AMQPConsumerEventArgs> AMQPUnsubscribed;
+        event EventHandler<AMQPPublishedEventArgs> AMQPPublished;
+        event EventHandler<AMQPMessageReceivedEventArgs> AMQPMessageReceived;
+        event EventHandler<AMQPReturnedEventArgs> AMQPReturned;
+        event EventHandler<ExceptionEventArgs> AMQPErrorOccur;
+
+        /// <summary>
+        /// AMQP Broker 연결 시도
+        /// </summary>
+        void ConnectToAMQPBroker(string ip, int port, string username = "", string password = "", string virtualHost = "/");
+
+        /// <summary>
+        /// AMQP Broker 연결 해제
+        /// </summary>
+        void DisconnectFromAMQPBroker();
+
+        /// <summary>
+        /// AMQP 교환기 선언
+        /// </summary>
+        void DeclareAMQPExchange(string exchange, string type = "direct", bool durable = false, bool autoDelete = false);
+
+        /// <summary>
+        /// AMQP 큐 선언 및 실제 큐 이름 반환
+        /// </summary>
+        string DeclareAMQPQueue(string queue, bool durable = false, bool exclusive = false, bool autoDelete = false);
+
+        /// <summary>
+        /// AMQP 큐와 교환기 바인딩
+        /// </summary>
+        void BindAMQPQueue(string queue, string exchange, string routingKey);
+
+        /// <summary>
+        /// AMQP 메시지 수신 개수 설정
+        /// </summary>
+        void SetAMQPQos(ushort prefetchCount);
+
+        /// <summary>
+        /// AMQP 큐 구독
+        /// </summary>
+        void SubscribeAMQPQueue(string queue);
+
+        /// <summary>
+        /// AMQP 큐 구독 및 메시지 승인 방식 설정
+        /// </summary>
+        void SubscribeAMQPQueue(string queue, bool autoAck);
+
+        /// <summary>
+        /// AMQP 큐 구독 해제
+        /// </summary>
+        void UnsubscribeAMQPQueue(string queue);
+
+        /// <summary>
+        /// AMQP 교환기에 메시지 발행
+        /// </summary>
+        void PublishAMQPMessage(string exchange, string routingKey, string payload, bool persistent = false, bool mandatory = false);
+
+        /// <summary>
+        /// AMQP 메시지 수신 승인
+        /// </summary>
+        void AcknowledgeAMQPMessage(ulong deliveryTag, bool multiple = false);
+
+        /// <summary>
+        /// AMQP 메시지 수신 거부
+        /// </summary>
+        void NegativeAcknowledgeAMQPMessage(ulong deliveryTag, bool multiple = false, bool requeue = true);
+
+        /// <summary>
+        /// Adapter 이벤트 구독 해제
+        /// </summary>
+        void Stop();
+    }
+}

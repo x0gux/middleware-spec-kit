@@ -1,0 +1,46 @@
+using Core.Network;
+using System;
+
+namespace {{ spec.meta.rootNamespace }}
+{
+    /// <summary>
+    /// MODBUS 연결과 PLC 데이터 송수신 인터페이스
+    /// </summary>
+    internal interface IModbusPort
+    {
+        event EventHandler<ConnectEventArgs> MODBUSConnect;
+        event EventHandler<string> MODBUSPLCConnectionChange;
+        event EventHandler<MODBUSWriteEventArgs> MODBUSWrite;
+        event EventHandler<MODBUSReadEventArgs> MODBUSRead;
+        event EventHandler<DisconnectEventArgs> MODBUSDisconnect;
+        event EventHandler<ConnectionRefusedEventArgs> MODBUSConnectionRefuse;
+        event EventHandler<ExceptionEventArgs> MODBUSErrorOccur;
+
+        string modbusServerIPAddress { get; set; }
+        int modbusServerPort { get; set; }
+        ModbusDataType PLC_DataType1 { get; }
+        ushort PLC_Address1 { get; }
+        ushort PLC_Count1 { get; }
+        ModbusDataType PLC_DataType2 { get; }
+        ushort PLC_Address2 { get; }
+        ushort PLC_Count2 { get; }
+
+        /// <summary>
+        /// MODBUS PLC 쓰기 데이터를 전송 대기 목록에 등록
+        /// </summary>
+        void EnqueueWrite(ModbusDataType type, ushort address, ushort count, object data);
+
+        /// <summary>
+        /// MODBUS 서버 연결 및 PLC 데이터 Polling 등록
+        /// </summary>
+        void ConnectToMODBUSServer(string ip, int port);
+        /// <summary>
+        /// MODBUS 서버와 연결 해제
+        /// </summary>
+        void DisconnectFromMODBUSServer();
+        /// <summary>
+        /// 통신 이벤트 구독 해제
+        /// </summary>
+        void Stop();
+    }
+}

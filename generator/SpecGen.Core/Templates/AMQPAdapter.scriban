@@ -1,0 +1,196 @@
+﻿
+using System;
+
+using Core.Network;
+
+namespace {{ spec.meta.rootNamespace }}
+{
+    /// <summary>
+    /// AMQP 통신 및 메시지 수신 Adapter
+    /// </summary>
+    internal class AMQPAdapter : IAMQPPort
+    {
+        private readonly AMQPClient amqpClient = new();
+
+        public event EventHandler<ConnectEventArgs> AMQPConnect;
+        public event EventHandler<DisconnectEventArgs> AMQPDisconnect;
+        public event EventHandler<ConnectionRefusedEventArgs> AMQPConnectionRefuse;
+        public event EventHandler<AMQPConsumerEventArgs> AMQPSubscribed;
+        public event EventHandler<AMQPConsumerEventArgs> AMQPUnsubscribed;
+        public event EventHandler<AMQPPublishedEventArgs> AMQPPublished;
+        public event EventHandler<AMQPMessageReceivedEventArgs> AMQPMessageReceived;
+        public event EventHandler<AMQPReturnedEventArgs> AMQPReturned;
+        public event EventHandler<ExceptionEventArgs> AMQPErrorOccur;
+
+        /// <summary>
+        /// AMQPAdapter 클래스 초기화
+        /// </summary>
+        internal AMQPAdapter()
+        {
+            InitializeAMQP();
+        }
+
+        /// <summary>
+        /// 이벤트 구독 해제. 연결 종료는 Orchestrator에서 별도로 호출한다.
+        /// </summary>
+        public void Stop() => ExcludeAMQP();
+
+        /// <summary>
+        /// AMQP Broker 연결 시도
+        /// </summary>
+        public void ConnectToAMQPBroker(string ip, int port, string username = "", string password = "", string virtualHost = "/")
+            => amqpClient.ConnectToBroker(ip, port, username, password, virtualHost);
+
+        /// <summary>
+        /// AMQP Broker 연결 해제
+        /// </summary>
+        public void DisconnectFromAMQPBroker() => amqpClient.DisconnectFromBroker();
+
+        /// <summary>
+        /// AMQP 교환기 선언
+        /// </summary>
+        public void DeclareAMQPExchange(string exchange, string type = "direct", bool durable = false, bool autoDelete = false)
+            => amqpClient.ExchangeDeclare(exchange, type, durable, autoDelete);
+
+        /// <summary>
+        /// AMQP 큐 선언 및 실제 큐 이름 반환
+        /// </summary>
+        public string DeclareAMQPQueue(string queue, bool durable = false, bool exclusive = false, bool autoDelete = false)
+            => amqpClient.QueueDeclare(queue, durable, exclusive, autoDelete);
+
+        /// <summary>
+        /// AMQP 큐와 교환기 바인딩
+        /// </summary>
+        public void BindAMQPQueue(string queue, string exchange, string routingKey)
+            => amqpClient.QueueBind(queue, exchange, routingKey);
+
+        /// <summary>
+        /// AMQP 메시지 수신 개수 설정
+        /// </summary>
+        public void SetAMQPQos(ushort prefetchCount) => amqpClient.SetQos(prefetchCount);
+
+        /// <summary>
+        /// AMQP 큐 구독
+        /// </summary>
+        public void SubscribeAMQPQueue(string queue) => amqpClient.Subscribe(queue);
+
+        /// <summary>
+        /// AMQP 큐 구독 및 메시지 승인 방식 설정
+        /// </summary>
+        public void SubscribeAMQPQueue(string queue, bool autoAck) => amqpClient.Subscribe(queue, autoAck);
+
+        /// <summary>
+        /// AMQP 큐 구독 해제
+        /// </summary>
+        public void UnsubscribeAMQPQueue(string queue) => amqpClient.Unsubscribe(queue);
+
+        /// <summary>
+        /// AMQP 교환기에 메시지 발행
+        /// </summary>
+        public void PublishAMQPMessage(string exchange, string routingKey, string payload, bool persistent = false, bool mandatory = false)
+            => amqpClient.Publish(exchange, routingKey, payload, persistent, mandatory);
+
+        /// <summary>
+        /// AMQP 메시지 수신 승인
+        /// </summary>
+        public void AcknowledgeAMQPMessage(ulong deliveryTag, bool multiple = false)
+            => amqpClient.Acknowledge(deliveryTag, multiple);
+
+        /// <summary>
+        /// AMQP 메시지 수신 거부
+        /// </summary>
+        public void NegativeAcknowledgeAMQPMessage(ulong deliveryTag, bool multiple = false, bool requeue = true)
+            => amqpClient.NegativeAcknowledge(deliveryTag, multiple, requeue);
+
+        /// <summary>
+        /// AMQP 이벤트 구독
+        /// </summary>
+        private void InitializeAMQP()
+        {
+            amqpClient.AMQPConnect += AMQPClient_AMQPConnect;
+            amqpClient.AMQPDisconnect += AMQPClient_AMQPDisconnect;
+            amqpClient.AMQPConnectionRefuse += AMQPClient_AMQPConnectionRefuse;
+            amqpClient.AMQPSubscribed += AMQPClient_AMQPSubscribed;
+            amqpClient.AMQPUnsubscribed += AMQPClient_AMQPUnsubscribed;
+            amqpClient.AMQPPublished += AMQPClient_AMQPPublished;
+            amqpClient.AMQPMessageReceived += AMQPClient_AMQPMessageReceived;
+            amqpClient.AMQPReturned += AMQPClient_AMQPReturned;
+            amqpClient.AMQPErrorOccur += AMQPClient_AMQPErrorOccur;
+        }
+
+        /// <summary>
+        /// AMQP 이벤트 구독 해제
+        /// </summary>
+        private void ExcludeAMQP()
+        {
+            amqpClient.AMQPConnect -= AMQPClient_AMQPConnect;
+            amqpClient.AMQPDisconnect -= AMQPClient_AMQPDisconnect;
+            amqpClient.AMQPConnectionRefuse -= AMQPClient_AMQPConnectionRefuse;
+            amqpClient.AMQPSubscribed -= AMQPClient_AMQPSubscribed;
+            amqpClient.AMQPUnsubscribed -= AMQPClient_AMQPUnsubscribed;
+            amqpClient.AMQPPublished -= AMQPClient_AMQPPublished;
+            amqpClient.AMQPMessageReceived -= AMQPClient_AMQPMessageReceived;
+            amqpClient.AMQPReturned -= AMQPClient_AMQPReturned;
+            amqpClient.AMQPErrorOccur -= AMQPClient_AMQPErrorOccur;
+        }
+
+        /// <summary>
+        /// AMQP Broker 연결 완료 이벤트 전달
+        /// </summary>
+        private void AMQPClient_AMQPConnect(object sender, ConnectEventArgs e) => AMQPConnect?.Invoke(sender, e);
+
+        /// <summary>
+        /// AMQP Broker 연결 해제 이벤트 전달
+        /// </summary>
+        private void AMQPClient_AMQPDisconnect(object sender, DisconnectEventArgs e) => AMQPDisconnect?.Invoke(sender, e);
+
+        /// <summary>
+        /// AMQP Broker 연결 거부 이벤트 전달
+        /// </summary>
+        private void AMQPClient_AMQPConnectionRefuse(object sender, ConnectionRefusedEventArgs e) => AMQPConnectionRefuse?.Invoke(sender, e);
+
+        /// <summary>
+        /// AMQP 큐 구독 완료 이벤트 전달
+        /// </summary>
+        private void AMQPClient_AMQPSubscribed(object sender, AMQPConsumerEventArgs e) => AMQPSubscribed?.Invoke(sender, e);
+
+        /// <summary>
+        /// AMQP 큐 구독 해제 이벤트 전달
+        /// </summary>
+        private void AMQPClient_AMQPUnsubscribed(object sender, AMQPConsumerEventArgs e) => AMQPUnsubscribed?.Invoke(sender, e);
+
+        /// <summary>
+        /// AMQP 메시지 발행 완료 이벤트 전달
+        /// </summary>
+        private void AMQPClient_AMQPPublished(object sender, AMQPPublishedEventArgs e) => AMQPPublished?.Invoke(sender, e);
+
+        /// <summary>
+        /// AMQP 메시지 수신 처리 및 이벤트 전달
+        /// </summary>
+        private void AMQPClient_AMQPMessageReceived(object sender, AMQPMessageReceivedEventArgs e)
+        {
+            try
+            {
+                // 로직 추가
+            }
+            catch (Exception ex)
+            {
+                AMQPErrorOccur?.Invoke(this, new ExceptionEventArgs(ex));
+            }
+            finally
+            {
+                AMQPMessageReceived?.Invoke(sender, e);
+            }
+        }
+
+        /// <summary>
+        /// AMQP 반환 메시지 이벤트 전달
+        /// </summary>
+        private void AMQPClient_AMQPReturned(object sender, AMQPReturnedEventArgs e) => AMQPReturned?.Invoke(sender, e);
+
+        /// <summary>
+        /// AMQP 통신 예외 이벤트 전달
+        /// </summary>
+        private void AMQPClient_AMQPErrorOccur(object sender, ExceptionEventArgs e) => AMQPErrorOccur?.Invoke(sender, e);
+    }
+}

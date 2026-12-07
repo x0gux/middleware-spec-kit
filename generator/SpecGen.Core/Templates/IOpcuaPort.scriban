@@ -1,0 +1,42 @@
+using Core.Network;
+using System;
+
+namespace {{ spec.meta.rootNamespace }}
+{
+    /// <summary>
+    /// OPCUA 연결과 PLC 데이터 송수신 인터페이스
+    /// </summary>
+    internal interface IOpcuaPort
+    {
+        event EventHandler<ConnectEventArgs> OPCUAConnect;
+        event EventHandler<string> OPCUAPLCConnectionChange;
+        event EventHandler<OPCUAWriteEventArgs> OPCUAWrite;
+        event EventHandler<OPCUAReadEventArgs> OPCUARead;
+        event EventHandler<DisconnectEventArgs> OPCUADisconnect;
+        event EventHandler<ConnectionRefusedEventArgs> OPCUAConnectionRefuse;
+        event EventHandler<ExceptionEventArgs> OPCUAErrorOccur;
+
+        string opcuaServerIPAddress { get; set; }
+        int opcuaServerPort { get; set; }
+        string PLC_Node1ID { get; }
+        string PLC_Node2ID { get; }
+
+        /// <summary>
+        /// OPCUA PLC 쓰기 데이터를 전송 대기 목록에 등록
+        /// </summary>
+        void EnqueueWrite(string nodeId, object data);
+
+        /// <summary>
+        /// OPCUA 서버 연결 및 PLC Node 구독 등록
+        /// </summary>
+        void ConnectToOPCUAServer(string endpointurl);
+        /// <summary>
+        /// OPCUA 서버와 연결 해제
+        /// </summary>
+        void DisconnectFromOPCUAServer();
+        /// <summary>
+        /// 통신 이벤트 구독 해제
+        /// </summary>
+        void Stop();
+    }
+}
