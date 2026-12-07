@@ -19,7 +19,9 @@ middleware-spec-kit/
 │   └── kuka.partial.middleware-spec.json ← KUKA K-MReS 부분 예제 (mission 기반, 구조가 다른 벤더)
 ├── tools/
 │   ├── validate.mjs                  ← 의존성 없는 JSON 검증기 (Node 내장만 사용)
+│   ├── frame-check.mjs               ← 실측 캡처 프레임 vs 스펙 대조 검증기
 │   └── analyze-branches.mjs          ← 4벤더 브랜치 정규화 분석기
+├── examples/captures/                ← 실측 캡처 샘플 (MachineStatus LEN 사례 재현)
 ├── generator/
 │   ├── MiddlewareSpecKit.sln
 │   ├── SpecGen.Core/                 ← 공유 라이브러리 (스펙 POCO·검증·Scriban 생성)
@@ -95,8 +97,52 @@ node tools/validate.mjs schema/middleware-spec.schema.json examples/tusk.middlew
 2. ✅ **2단계 — 템플릿 추출 + 생성기** (완료: `generator/SpecGen.Core` + CLI)
 3. ✅ **3단계 — 스펙 편집기 폼** (완료: `generator/SpecEditor` — WPF)
 4. ✅ **4단계 — 확장 템플릿 (채널 계열)** (완료: MQTT/AMQP/OPC-UA/Modbus 12종)
-5. **5단계 — 실측 검증 도구**: 캡처 프레임(hex) vs 스펙 대조 → `specDocVerified` 갱신
+5. ✅ **5단계 — 실측 검증 도구** (완료: `tools/frame-check.mjs`)
 6. **6단계(후보)** — Enterprise(Client/Server) 계열 템플릿, Desktop UI 템플릿, Orchestrator 부분 생성
+
+---
+
+## 5단계 결과: 실측 프레임 검증 도구 (tools/frame-check.mjs)
+
+> 근거: "문서를 맹신하지 말고 실장비 캡처(hex)로 검증하라" — MachineStatus LEN 사례
+> (스펙 문서 LEN=0x0C, 실측 필드 합계 0x0B → 문서 자체가 1바이트 어긋남)
+
+### 사용법
+
+```bash
+# 캡처 파일(줄당 1프레임) 검증
+node tools/frame-check.mjs examples/tusk.middleware-spec.json examples/captures/machinestatus-actual.hex
+
+# hex 문자열 직접 입력
+node tools/frame-check.mjs examples/tusk.middleware-spec.json "02 4D 0B 01 03 ED ..."
+```
+
+### 검증 항목
+
+| 항목 | 내용 |
+|---|---|
+| STX/ETX | 스펙 framing 값과 일치 |
+| 메시지 인식 | MSG_ID(msgIdOffset 기준) → 스펙 messages 매핑, 미정의 시 경고 |
+| 길이 (fixed) | 실측 총 길이 vs totalLength — 불일치 시 FAIL |
+| 길이 (computed) | LEN 기준 총 길이 일치 + **LEN vs 필드 정의 합계 교차 검증** |
+| CHK | xor/sum 검증 (crc16은 미지원 경고) |
+| 필드 디코드 | 각 필드의 오프셋/타입으로 디코드 미리보기 (u8/u16/u32/ascii/bcd) |
+
+### MachineStatus 사례 재현 — 도구가 잡아내는 것
+
+```
+⚠ LEN 바이트 0x0C ≠ 필드 합계 0x0B — 문서 오류 패턴(MachineStatus LEN 사례).
+  fixed 모드라 처리에는 영향 없음
+```
+
+- 실측(LEN=0x0B) → **PASS** → `specDocVerified=true` 갱신 근거
+- 문서값(LEN=0x0C) → **WARN** — 문서와 필드 정의의 어긋남을 정확히 지목
+- CHK 손상 → **FAIL** (종료코드 1 — CI 게이트로 사용 가능)
+
+### 개발 중 자기 검증 사례
+
+테스트 데이터를 잘못 만들어(CHK 계산에 LEN 누락) 도구가 즉시 `CHK 불일치`를 보고 —
+도구 자체가 테스트 데이터의 오류를 잡아내는 것으로 정합성 입증.
 
 ---
 

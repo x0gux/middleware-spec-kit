@@ -194,6 +194,49 @@
     { "entity": "task", "from": "*", "to": "FAIL" }
   ],
 
+  "binaryProtocol": {
+    "framing": {
+      "stx": 2,
+      "etx": 3,
+      "chkAlgorithm": "xor",
+      "chkRange": "TYPE..DATA",
+      "endianness": "big",
+      "maxFrameSize": 255,
+      "lengthOffset": 2,
+      "msgIdOffset": 4,
+      "lengthIncludesChk": false
+    },
+    "messages": [
+      { "id": 1002, "name": "HeartBeat", "direction": "both", "ack": "none", "lengthMode": "computed",
+        "fields": [
+          { "name": "seq",     "offset": 3, "length": 1, "type": "u8" },
+          { "name": "msgId",   "offset": 4, "length": 2, "type": "u16" },
+          { "name": "hbSeq",   "offset": 6, "length": 1, "type": "u8" }
+        ] },
+      { "id": 1005, "name": "MachineStatus", "direction": "peer->mw", "ack": "required",
+        "description": "스펙 문서상 LEN=0x0C로 표기됐으나 실측 필드 합계는 0x0B — lengthMode=fixed로 처리한 사례",
+        "lengthMode": "fixed", "totalLength": 16,
+        "fields": [
+          { "name": "seq",       "offset": 3,  "length": 1,  "type": "u8" },
+          { "name": "msgId",     "offset": 4,  "length": 2,  "type": "u16" },
+          { "name": "station1",  "offset": 6,  "length": 1,  "type": "u8",  "description": "랩핑기 상태" },
+          { "name": "station2",  "offset": 7,  "length": 1,  "type": "u8",  "description": "스태커 상태" },
+          { "name": "station3",  "offset": 8,  "length": 1,  "type": "u8",  "description": "출고장 상태" },
+          { "name": "status4",   "offset": 9,  "length": 1,  "type": "u8" },
+          { "name": "status5",   "offset": 10, "length": 1,  "type": "u8" },
+          { "name": "status6",   "offset": 11, "length": 1,  "type": "u8" },
+          { "name": "status7",   "offset": 12, "length": 1,  "type": "u8" },
+          { "name": "status8",   "offset": 13, "length": 1,  "type": "u8" }
+        ] },
+      { "id": 1006, "name": "RequestDest", "direction": "mw->peer", "ack": "none", "lengthMode": "computed",
+        "fields": [
+          { "name": "seq",     "offset": 3, "length": 1, "type": "u8" },
+          { "name": "msgId",   "offset": 4, "length": 2, "type": "u16" },
+          { "name": "from",    "offset": 6, "length": 2, "type": "u16", "description": "출발지 위치코드" }
+        ] }
+    ]
+  },
+
   "identifierMapping": {
     "nodeCode": {
       "mode": "explicit",
