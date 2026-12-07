@@ -2,7 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Middleware Spec Editor" Height="820" Width="1280"
-        WindowStartupLocation="CenterScreen">
+        WindowStartupLocation="CenterScreen"
+        PreviewKeyDown="OnPreviewKeyDown">
     <DockPanel>
         <!-- ── 툴바 ── -->
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8">
@@ -11,15 +12,17 @@
             <Separator Width="12"/>
             <Button Content="✔ 검증" Click="OnValidate" FontWeight="Bold"/>
             <Button Content="⚙ 생성..." Click="OnGenerate"/>
+            <Separator Width="12"/>
+            <Button Content="❓ 도움말" Click="OnHelp" ToolTip="F1 — 현재 탭 사용법과 전체 워크플로우"/>
             <TextBlock x:Name="StatusText" VerticalAlignment="Center" Margin="16,0,0,0"
-                       Foreground="#555" Text="스펙을 열거나 새로 작성하세요."/>
+                       Foreground="#555" Text="스펙을 열거나 새로 작성하세요. (F1 = 도움말)"/>
         </StackPanel>
 
         <ListBox x:Name="IssuesList" DockPanel.Dock="Bottom" Height="110"
                  FontFamily="Consolas" FontSize="12"/>
 
         <!-- ── 탭 ── -->
-        <TabControl Margin="8">
+        <TabControl x:Name="TabControlHost" Margin="8">
 
             <TabItem Header="기본정보">
                 <StackPanel Margin="16" MaxWidth="720" HorizontalAlignment="Left">

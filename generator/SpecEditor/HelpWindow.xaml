@@ -1,0 +1,20 @@
+<Window x:Class="SpecEditor.HelpWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="도움말 — Middleware Spec Editor"
+        Height="680" Width="960"
+        WindowStartupLocation="CenterOwner">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="210"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <ListBox x:Name="TopicList" Grid.Column="0" Margin="8"
+                 SelectionChanged="OnTopicChanged" FontSize="14"/>
+
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Margin="4,8,12,8">
+            <StackPanel x:Name="ContentPanel" Margin="8,0,0,16"/>
+        </ScrollViewer>
+    </Grid>
+</Window>

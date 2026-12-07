@@ -43,6 +43,24 @@ public partial class MainWindow : Window
         EnumValuesGrid.ItemsSource = _enumValues;
     }
 
+    // ── 도움말 ───────────────────────────────────────────────
+
+    private void OnPreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.F1) { OpenHelp(); e.Handled = true; }
+    }
+
+    private void OnHelp(object sender, RoutedEventArgs e) => OpenHelp();
+
+    private void OpenHelp()
+    {
+        // 탭 인덱스(0=기본정보 ~ 6=통신 파라미터)를 그대로 넘기면
+        // HelpWindow에서 해당 탭의 주제가 자동 선택된다 (-1이면 '시작하기')
+        var help = new HelpWindow(TabControlHost.SelectedIndex);
+        help.Owner = this;
+        help.ShowDialog();
+    }
+
     // ── 열기/저장 ────────────────────────────────────────────
 
     private void OnOpen(object sender, RoutedEventArgs e)
