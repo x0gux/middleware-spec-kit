@@ -1,0 +1,11 @@
+namespace {{ spec.meta.rootNamespace }}
+{
+{{ for en in spec.enums }}    /// <summary>
+    /// {{ en.description }}
+    /// </summary>
+    public static class {{ en.name }}
+    {
+{{ for v in en.values }}        public const string {{ v.name }} = "{{ v.wireValue }}";
+{{ end }}    }
+
+{{ end }}}

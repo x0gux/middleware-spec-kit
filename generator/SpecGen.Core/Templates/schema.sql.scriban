@@ -1,0 +1,6 @@
+-- {{ spec.meta.projectName }} — 로그 DB 스키마{{ if spec.meta.specDoc }} (spec: {{ spec.meta.specDoc }}){{ end }}
+{{ if spec.persistence && spec.persistence.tables }}{{ for t in spec.persistence.tables }}
+CREATE TABLE IF NOT EXISTS {{ t.name }} (
+{{ for c in t.columns }}    {{ c.name }} {{ c.type }}{{ if c.primaryKey }} PRIMARY KEY{{ end }}{{ if c.autoIncrement }} AUTOINCREMENT{{ end }}{{ if !for.last }},{{ end }}
+{{ end }});
+{{ end }}{{ end }}

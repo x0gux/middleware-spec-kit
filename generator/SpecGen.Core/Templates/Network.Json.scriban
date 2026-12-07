@@ -1,0 +1,13 @@
+{
+  "opcuaIP": "{{ net.opcuaIP }}",
+  "opcuaPort": {{ net.opcuaPort }},
+  "modbusIP": "{{ net.modbusIP }}",
+  "modbusPort": {{ net.modbusPort }},
+  "amrIP": "{{ net.amrIP }}",
+  "amrPort": {{ net.amrPort }},
+  "amrServerPort": {{ net.amrServerPort }},
+  "enterpriseClientIP": "{{ net.enterpriseClientIP }}",
+  "enterpriseClientPort": {{ net.enterpriseClientPort }},
+  "enterpriseServerPort": {{ net.enterpriseServerPort }},
+  "monitoringServerPort": {{ net.monitoringServerPort }}
+}

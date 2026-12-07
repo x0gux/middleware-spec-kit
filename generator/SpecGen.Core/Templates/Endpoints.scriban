@@ -1,0 +1,16 @@
+namespace {{ spec.meta.rootNamespace }}
+{
+    /// <summary>
+    /// {{ spec.meta.systemName }} API endpoint 경로.{{ if spec.meta.specDoc }}
+    /// 근거 문서: {{ spec.meta.specDoc }}{{ if spec.meta.specDocVerified }} (실기 검증 완료){{ else }} [미검증]{{ end }}{{ end }}
+    /// </summary>
+    public static class Endpoints
+    {
+{{ lastGroup = null }}{{ for ep in spec.endpoints }}{{ if ep.group && ep.group != lastGroup }}        // ── {{ ep.group | string.capitalize }} ──
+{{ lastGroup = ep.group }}{{ end }}        public const string {{ ep.id }} = "{{ ep.path }}";
+{{ end }}{{ if spec.pushChannels && spec.pushChannels.size > 0 }}        // ── WebSocket request/reply ──
+{{ for pc in spec.pushChannels }}        public const string {{ pc.id }} = "{{ pc.path }}";
+{{ end }}{{ end }}{{ if spec.callbacks && spec.callbacks.size > 0 }}        // ── Callback (MW가 서버로 수신) ──
+{{ for cb in spec.callbacks }}        public const string {{ cb.id }} = "{{ cb.path }}";
+{{ end }}{{ end }}    }
+}

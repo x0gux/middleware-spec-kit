@@ -1,0 +1,201 @@
+using System.Globalization;
+using System.Reflection;
+using System.Text.RegularExpressions;
+using Scriban;
+using Scriban.Runtime;
+
+namespace SpecGen.Core;
+
+/// <summary>스펙 → 미들웨어 골격 코드 생성. 템플릿은 어셈블리 임베디드 리소스.</summary>
+public static class CodeGenerator
+{
+    private static readonly (string ResourceSuffix, string OutPath)[] BaseTemplates =
+    [
+        ("Endpoints.scriban",         "Middleware/Shared/Contracts/Endpoints.cs"),
+        ("ApiEnums.scriban",          "Middleware/Shared/Contracts/ApiEnums.cs"),
+        ("ApiRequestModels.scriban",  "Middleware/Shared/Contracts/ApiRequestModels.cs"),
+        ("ApiResponseModels.scriban", "Middleware/Shared/Contracts/ApiResponseModels.cs"),
+        ("Network.Json.scriban",      "Desktop/Files/Network.Json"),
+        ("schema.sql.scriban",        "Database/schema.sql"),
+    ];
+
+    private static readonly (string ResourceSuffix, string OutPath)[] MqttTemplates =
+    [
+        ("IMQTTPort.scriban",      "Middleware/Application/Ports/IOT/IMQTTPort.cs"),
+        ("MQTTAdapter.scriban",    "Middleware/Communication/Adapters/IOT/MQTTAdapter.cs"),
+        ("MQTTClient.scriban",     "Middleware/Communication/Infrastructure/IOT/MQTTClient.cs"),
+    ];
+
+    private static readonly (string ResourceSuffix, string OutPath)[] AmqpTemplates =
+    [
+        ("IAMQPPort.scriban",      "Middleware/Application/Ports/IOT/IAMQPPort.cs"),
+        ("AMQPAdapter.scriban",    "Middleware/Communication/Adapters/IOT/AMQPAdapter.cs"),
+        ("AMQPClient.scriban",     "Middleware/Communication/Infrastructure/IOT/AMQPClient.cs"),
+    ];
+
+    private static readonly (string ResourceSuffix, string OutPath)[] OpcuaTemplates =
+    [
+        ("IOpcuaPort.scriban",     "Middleware/Application/Ports/Plc/IOpcuaPort.cs"),
+        ("OPCUAAdapter.scriban",   "Middleware/Communication/Adapters/Plc/OPCUAAdapter.cs"),
+        ("OPCUAClient.scriban",    "Middleware/Communication/Infrastructure/Plc/OPCUAClient.cs"),
+    ];
+
+    private static readonly (string ResourceSuffix, string OutPath)[] ModbusTemplates =
+    [
+        ("IModbusPort.scriban",    "Middleware/Application/Ports/Plc/IModbusPort.cs"),
+        ("MODBUSAdapter.scriban",  "Middleware/Communication/Adapters/Plc/MODBUSAdapter.cs"),
+        ("MODBUSClient.scriban",   "Middleware/Communication/Infrastructure/Plc/MODBUSClient.cs"),
+    ];
+
+    public sealed class GenerationResult
+    {
+        public List<string> Warnings { get; } = [];
+        public List<string> WrittenFiles { get; } = [];
+        public int FilesWritten => WrittenFiles.Count;
+    }
+
+    public static GenerationResult Generate(MiddlewareSpec spec, string outputDir)
+    {
+        var result = new GenerationResult();
+
+        // ── 스펙 품질 검사(생성 전 경고) ──
+        var allPaths = spec.Endpoints.Select(e => e.Path)
+            .Concat(spec.Callbacks.Select(c => c.Path));
+        foreach (var g in allPaths.GroupBy(p => p).Where(g => g.Count() > 1))
+            result.Warnings.Add($"중복 경로: {g.Key} ({g.Count()}회)");
+
+        // ── Network.Json 바인딩 데이터 ──
+        var ch = spec.Channels;
+        var net = new Dictionary<string, object?>
+        {
+            ["opcuaIP"]   = HostOf(ch?.Opcua?.Host),
+            ["opcuaPort"] = PortOf(ch?.Opcua?.Port),
+            ["modbusIP"]  = HostOf(ch?.Modbus?.Host),
+            ["modbusPort"]= PortOf(ch?.Modbus?.Port),
+            ["amrIP"]     = "",
+            ["amrPort"]   = 0,
+            ["amrServerPort"] = PortOf(ch?.RestListener?.Port),
+            ["enterpriseClientIP"] = "",
+            ["enterpriseClientPort"] = 0,
+            ["enterpriseServerPort"] = 0,
+            ["monitoringServerPort"] = 49000,
+        };
+
+        // ── 채널 게이팅 — 활성화된 채널의 Port/Adapter/Client만 생성 ──
+        var templates = new List<(string ResourceSuffix, string OutPath)>(BaseTemplates);
+        if (ch?.Mqtt?.Enabled == true)   templates.AddRange(MqttTemplates);
+        if (ch?.Amqp?.Enabled == true)   templates.AddRange(AmqpTemplates);
+        if (ch?.Opcua?.Enabled == true)  templates.AddRange(OpcuaTemplates);
+        if (ch?.Modbus?.Enabled == true) templates.AddRange(ModbusTemplates);
+
+        var asm = Assembly.GetExecutingAssembly();
+        var ctx = new TemplateContext { MemberRenamer = CamelCase };
+        var globals = new ScriptObject { ["spec"] = spec, ["net"] = net };
+        globals.Import("cstype", new Func<PropertyDef, string>(CsType));
+        globals.Import("csdefault", new Func<PropertyDef, string>(CsDefault));
+        ctx.PushGlobal(globals);
+
+        foreach (var (suffix, outPath) in templates)
+        {
+            var name = asm.GetManifestResourceNames().FirstOrDefault(n => n.EndsWith(suffix, StringComparison.Ordinal));
+            if (name is null) { result.Warnings.Add($"템플릿 리소스 없음: {suffix}"); continue; }
+
+            using var stream = asm.GetManifestResourceStream(name)!;
+            using var ms = new MemoryStream();
+            stream.CopyTo(ms);
+            var templateBytes = ms.ToArray();
+            bool hasBom = templateBytes.Length >= 3
+                          && templateBytes[0] == 0xEF && templateBytes[1] == 0xBB && templateBytes[2] == 0xBF;
+
+            var source = Template.Parse(new StreamReader(new MemoryStream(templateBytes)).ReadToEnd(), suffix);
+            if (source.HasErrors) throw new InvalidOperationException($"템플릿 오류 {suffix}: {source.Messages}");
+
+            var fullPath = Path.Combine(outputDir, outPath);
+            Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+            // 템플릿 원본의 BOM 유무를 그대로 재현 — 실제 브랜치 파일과 바이트 수준 일관 유지
+            File.WriteAllText(fullPath, source.Render(ctx), new System.Text.UTF8Encoding(hasBom));
+            result.WrittenFiles.Add(outPath);
+        }
+
+        return result;
+    }
+
+    // ── {key} 참조 해석 — 포트 참조는 0, 호스트 참조는 "" (실행 시 Network.Json에서 읽음) ──
+    private static object? HostOf(string? host) =>
+        host is null ? "" : Regex.IsMatch(host, @"^\{.+\}$") ? "" : host;
+
+    private static object? PortOf(object? port) => port switch
+    {
+        null or "" => 0,
+        int i => i,
+        long l => (int)l,
+        string s when Regex.IsMatch(s, @"^\{.+\}$") => 0,      // {amrServerPort} → 런타임 바인딩
+        string s => int.TryParse(s, out var p) ? p : 0,
+        _ => 0,
+    };
+
+    // ── 스펙 property → C# 타입 ──
+    private static string CsType(PropertyDef p)
+    {
+        var baseType = p.Type switch
+        {
+            "string"   => "string",
+            "int"      => "int",
+            "long"     => "long",
+            "double"   => "double",
+            "bool"     => "bool",
+            "datetime" => "DateTime",
+            // enum은 const-string 클래스로 생성하므로 프로퍼티 타입은 string (예: MissionType.MOVE.ToString())
+            "enum"     => "string",
+            "array"    => $"List<{ItemCsType(p)}>",
+            "object"   => string.IsNullOrEmpty(p.ModelRef) ? "object" : p.ModelRef,
+            _          => "object",
+        };
+
+        var isValueType = p.Type is "int" or "long" or "double" or "bool" or "datetime";
+        return p.Nullable == true && isValueType ? baseType + "?" : baseType;
+    }
+
+    private static string ItemCsType(PropertyDef p) => p.ItemType switch
+    {
+        "string" => "string",
+        "int"    => "int",
+        "long"   => "long",
+        "double" => "double",
+        "bool"   => "bool",
+        "enum"   => "string",
+        "object" => string.IsNullOrEmpty(p.ModelRef) ? "object" : p.ModelRef,
+        _        => "object",
+    };
+
+    // ── 스펙 property → C# 초기화 식 ──
+    private static string CsDefault(PropertyDef p)
+    {
+        if (p.Default is not null)
+        {
+            var literal = p.Type == "enum"
+                ? $"{p.EnumRef}.{p.Default}.ToString()"
+                : p.Default switch
+                {
+                    string s => $"\"{s}\"",
+                    bool b   => b ? "true" : "false",
+                    long l   => l.ToString(CultureInfo.InvariantCulture),
+                    double x => x.ToString(CultureInfo.InvariantCulture),
+                    int i    => i.ToString(CultureInfo.InvariantCulture),
+                    _        => p.Default.ToString() ?? "null",
+                };
+            return " = " + literal + ";";
+        }
+
+        return p.Type switch
+        {
+            "string" => " = string.Empty;",
+            "array"  => " = new List<" + ItemCsType(p) + ">();",
+            _        => "",
+        };
+    }
+
+    // Scriban 템플릿이 camelCase 멤버명으로 접근하도록 (rootNamespace, pushChannels 등)
+    private static string CamelCase(MemberInfo m) =>
+        char.ToLowerInvariant(m.Name[0]) + m.Name[1..];
+}

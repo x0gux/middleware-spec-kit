@@ -1,0 +1,21 @@
+using System;
+using System.Collections.Generic;
+using Newtonsoft.Json;
+
+namespace {{ spec.meta.rootNamespace }}
+{
+{{ for m in spec.models }}{{ if m.kind == "request" || m.kind == "dto" || m.kind == "webSocket" }}{{ if m.array }}
+    /// <summary>{{ m.description }}</summary>
+    public sealed class {{ m.name }} : List<{{ m.modelRef }}> { }
+
+{{ else }}
+    /// <summary>{{ m.description }}</summary>
+    public sealed class {{ m.name }}
+    {
+{{ for p in m.properties }}{{ if p.description }}        /// <summary>{{ p.description }}</summary>
+{{ end }}        [JsonProperty("{{ if p.jsonName }}{{ p.jsonName }}{{ else }}{{ p.name }}{{ end }}")]
+        public {{ cstype p }} {{ p.name }} { get; set; }{{ csdefault p }}
+
+{{ end }}    }
+
+{{ end }}{{ end }}{{ end }}}
