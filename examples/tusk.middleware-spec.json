@@ -1,0 +1,262 @@
+{
+  "specVersion": "1.0",
+
+  "meta": {
+    "vendorName": "Tusk",
+    "systemName": "Tusk ACS (Lothar)",
+    "specDoc": "Lothar API v5.8",
+    "specDocVerified": false,
+    "projectName": "Tusk_Middleware",
+    "rootNamespace": "Middleware",
+    "logoFile": "TUSK_Logo.png"
+  },
+
+  "channels": {
+    "restClient": {
+      "enabled": true,
+      "baseUrl": "http://{amrIP}:{amrPort}",
+      "auth": {
+        "kind": "loginSession",
+        "loginPath": "/login",
+        "reloginOnRecover": true
+      },
+      "commFailureThreshold": 3
+    },
+    "restListener": {
+      "enabled": true,
+      "port": "{amrServerPort}",
+      "alwaysCloseResponse": true
+    },
+    "websocketClient": {
+      "enabled": true,
+      "url": "ws://{amrIP}:{amrPort}/ws",
+      "reconnectDelayMs": 3000
+    },
+    "tcpBinary": { "enabled": false, "role": "server", "port": 0 },
+    "mqtt": {
+      "enabled": true,
+      "broker": "",
+      "topics": [],
+      "clientId": "TuskHMI",
+      "defaultSubscribeTopic": "tusk/example/signal"
+    },
+    "amqp": { "enabled": false, "host": "", "queue": "" },
+    "opcua": {
+      "enabled": true,
+      "host": "{opcuaIP}",
+      "port": "{opcuaPort}",
+      "nodeIds": []
+    },
+    "modbus": {
+      "enabled": true,
+      "host": "{modbusIP}",
+      "port": "{modbusPort}",
+      "registers": []
+    }
+  },
+
+  "endpoints": [
+    { "id": "CreateTask", "group": "task", "method": "POST", "path": "/rpc/task/create",
+      "requestModel": "CreateTaskRequestBody", "responseModel": "AcsResponse",
+      "description": "AGV 작업 생성" },
+    { "id": "ContinueTask", "group": "task", "method": "POST", "path": "/rpc/task/continue",
+      "requestModel": "ContinueTaskRequest", "responseModel": "AcsResponse" },
+    { "id": "ForceCompleteTask", "group": "task", "method": "POST", "path": "/rpc/task/complete",
+      "requestModel": "CompleteTaskRequest", "responseModel": "AcsResponse" },
+    { "id": "CancelTask", "group": "task", "method": "POST", "path": "/rpc/task/cancel",
+      "requestModel": "CancelTaskRequest", "responseModel": "AcsResponse" },
+    { "id": "AppendSubtasks", "group": "task", "method": "POST", "path": "/rpc/task/append",
+      "requestModel": "AppendTaskRequest", "responseModel": "AcsResponse" },
+    { "id": "ModifyTaskPriority", "group": "task", "method": "POST", "path": "/rpc/task/priority/modify",
+      "requestModel": "ModifyTaskPriorityRequest", "responseModel": "AcsResponse" },
+    { "id": "QueryTaskInfo", "group": "task", "method": "POST", "path": "/rpc/task/info",
+      "requestModel": "QueryTasksRequest", "responseModel": "TaskInfoList",
+      "paged": true,
+      "description": "v5.8: GET→POST 변경. pageSize 미지정 시 서버 기본 페이지만 반환됨" },
+    { "id": "ModifyTaskTargetPoint", "group": "task", "method": "POST", "path": "/rpc/task/target/modify",
+      "requestModel": "ModifyTaskTargetPointRequest", "responseModel": "AcsResponse" },
+    { "id": "QueryTaskConfigurations", "group": "task", "method": "POST", "path": "/rpc/task/config",
+      "responseModel": "AcsResponse" },
+    { "id": "QueryStorageLocationStatusInformation", "group": "storage", "method": "POST", "path": "/rpc/storage/info",
+      "requestModel": "StorageQueryRequest", "responseModel": "StorageInfoList" },
+    { "id": "UpdateStorageCargoStatus", "group": "storage", "method": "POST", "path": "/rpc/storage/modify",
+      "requestModel": "StorageInfoList", "responseModel": "AcsResponse" },
+    { "id": "GetContainerTypeList", "group": "container", "method": "GET", "path": "/rpc/container/type",
+      "responseModel": "ContainerTypeList" },
+    { "id": "RobotAppliesForTrafficControlArea", "group": "policy", "method": "POST", "path": "/apply/trafficCtlArea",
+      "requestModel": "TrafficAreaRequest", "responseModel": "AcsResponse" },
+    { "id": "GetMapInfo", "group": "map", "method": "POST", "path": "/rpc/map/info",
+      "requestModel": "GetMapInfoRequest", "responseModel": "MapInfoResponse",
+      "description": "v5.8: /rpc/map/{mapName}/info → POST /rpc/map/info" }
+  ],
+
+  "pushChannels": [
+    { "id": "RequestExecutingTaskInformation", "path": "/push/task/executing", "requestPayload": "all_task",
+      "responseModel": "TaskInfoList" },
+    { "id": "RequestRobotStatusInformation", "path": "/push/robot/info", "requestPayload": "all_device_info",
+      "responseModel": "RobotInfoList" },
+    { "id": "RequestAlarmInformation", "path": "/push/robot/alarm", "requestPayload": "all_alarm",
+      "responseModel": "RobotAlarmList" },
+    { "id": "RequestStorageInformation", "path": "/push/storage", "requestPayload": "all_storage",
+      "responseModel": "StorageInfoList" }
+  ],
+
+  "callbacks": [
+    { "id": "TaskStatusCallback", "method": "POST", "path": "/feedbackTask",
+      "requestModel": "TaskCallbackBody",
+      "successResponse": { "code": 200, "msg": "success" },
+      "unknownPathResponse": "404",
+      "description": "ACS가 태스크 상태 변경 시 푸시" },
+    { "id": "TrafficControlAreaCallback", "method": "POST", "path": "/apply/trafficCtlArea",
+      "requestModel": "TrafficAreaRequest",
+      "successResponse": { "code": 200, "msg": "success" } }
+  ],
+
+  "models": [
+    {
+      "name": "AcsResponse", "kind": "response",
+      "description": "공통 응답 래퍼",
+      "properties": [
+        { "name": "code", "jsonName": "code", "type": "int", "required": true },
+        { "name": "msg", "jsonName": "msg", "type": "string" }
+      ]
+    },
+    {
+      "name": "CreateTaskRequestBody", "kind": "request",
+      "description": "POST /rpc/task/create",
+      "properties": [
+        { "name": "taskId", "jsonName": "taskId", "type": "string", "required": true },
+        { "name": "targets", "jsonName": "targets", "type": "array", "itemType": "string" },
+        { "name": "priority", "jsonName": "priority", "type": "int", "nullable": true },
+        { "name": "containerId", "jsonName": "containerId", "type": "string", "nullable": true }
+      ]
+    },
+    {
+      "name": "QueryTasksRequest", "kind": "request",
+      "description": "POST /rpc/task/info — 필터 기반 페이징 조회 (v5.8)",
+      "properties": [
+        { "name": "taskIdList", "jsonName": "taskIdList", "type": "array", "itemType": "string", "nullable": true },
+        { "name": "status", "jsonName": "status", "type": "string", "nullable": true },
+        { "name": "pageNum", "jsonName": "pageNum", "type": "int", "nullable": true },
+        { "name": "pageSize", "jsonName": "pageSize", "type": "int", "nullable": true,
+          "description": "미지정 시 서버 기본 페이지만 반환 — 목록 조회 시 반드시 지정" }
+      ]
+    },
+    {
+      "name": "TaskInfo", "kind": "dto",
+      "properties": [
+        { "name": "taskId", "jsonName": "taskId", "type": "string" },
+        { "name": "status", "jsonName": "status", "type": "string",
+          "description": "CREATED/EXECUTING/COMPLETED/... — stateMapping 참조" },
+        { "name": "agvExc", "jsonName": "agvExc", "type": "string",
+          "description": "배정 로봇 ID. 숫자가 문자열로 옴 — stringFromNumber" },
+        { "name": "oriText", "jsonName": "oriText", "type": "string",
+          "description": "출발지 노드 '이름' — 숫자 파싱 금지, identifierMapping으로 변환" },
+        { "name": "destText", "jsonName": "destText", "type": "string" }
+      ]
+    },
+    {
+      "name": "TaskInfoList", "kind": "response", "array": true, "modelRef": "TaskInfo",
+      "properties": []
+    },
+    {
+      "name": "TaskCallbackBody", "kind": "request",
+      "description": "/feedbackTask 수신 본문",
+      "properties": [
+        { "name": "taskId", "jsonName": "taskId", "type": "string" },
+        { "name": "status", "jsonName": "status", "type": "string" }
+      ]
+    },
+    {
+      "name": "StorageQueryRequest", "kind": "request",
+      "properties": [
+        { "name": "storageNames", "jsonName": "storageNames", "type": "array", "itemType": "string" }
+      ]
+    },
+    {
+      "name": "StorageInfo", "kind": "dto",
+      "properties": [
+        { "name": "storageName", "jsonName": "storageName", "type": "string" },
+        { "name": "carrierId", "jsonName": "carrierId", "type": "string", "nullable": true,
+          "description": "null 아님 → 점유" }
+      ]
+    },
+    {
+      "name": "StorageInfoList", "kind": "response", "array": true, "modelRef": "StorageInfo",
+      "properties": []
+    }
+  ],
+
+  "stateMapping": [
+    { "entity": "task", "from": "CREATED", "to": "WAIT" },
+    { "entity": "task", "from": "EXECUTING", "to": "RUN" },
+    { "entity": "task", "from": "COMPLETED", "to": "DONE" },
+    { "entity": "task", "from": "*", "to": "FAIL" }
+  ],
+
+  "identifierMapping": {
+    "nodeCode": {
+      "mode": "explicit",
+      "entries": {
+        "aw-1": "0x0002",
+        "W_WAIT_1": "0x1000",
+        "W_WAIT_2": "0x1001",
+        "W_WAIT_3": "0x1002",
+        "IN_WAIT_1": "0x2000",
+        "IN_WAIT_2": "0x2001",
+        "OUT_WAIT_1": "0x3000"
+      }
+    },
+    "priorityBands": [
+      { "name": "Urgent", "value": 500, "note": "스캐너 앞 정체 화물 긴급 대피" },
+      { "name": "WrapToStacker", "value": 400, "note": "S3 — 랩핑기 비우기" },
+      { "name": "WrappedInZone", "value": 300, "note": "S4 랩핑완료 분기" },
+      { "name": "ToWrapper", "value": 410, "note": "S2 — 랩핑기 채우기 (단일 소스 상수)" },
+      { "name": "Outbound", "value": 100, "note": "S5 출고" }
+    ]
+  },
+
+  "timing": {
+    "heartbeatIntervalMs": 3000,
+    "heartbeatTimeoutCount": 3,
+    "reconnectDelayMs": 3000,
+    "httpTimeoutSeconds": 5,
+    "httpConnectTimeoutSeconds": 3,
+    "pooledConnectionLifetimeMinutes": 1,
+    "pollIntervalMs": 2000,
+    "ioPollIntervalMs": 100,
+    "pageQuerySize": 200
+  },
+
+  "persistence": {
+    "provider": "sqlite",
+    "backup": { "method": "vacuumInto", "scheduleCron": "0 3 * * *" },
+    "tables": [
+      { "name": "AmrTaskLog", "columns": [
+        { "name": "Id", "type": "INTEGER", "primaryKey": true, "autoIncrement": true },
+        { "name": "TaskId", "type": "TEXT" },
+        { "name": "FromNode", "type": "TEXT" },
+        { "name": "ToNode", "type": "TEXT" },
+        { "name": "Status", "type": "TEXT" },
+        { "name": "LoggedAt", "type": "TEXT" }
+      ]},
+      { "name": "AlarmLog", "columns": [
+        { "name": "Id", "type": "INTEGER", "primaryKey": true, "autoIncrement": true },
+        { "name": "Level", "type": "TEXT" },
+        { "name": "Source", "type": "TEXT" },
+        { "name": "Message", "type": "TEXT" },
+        { "name": "Detail", "type": "TEXT" },
+        { "name": "LoggedAt", "type": "TEXT" }
+      ]}
+    ]
+  },
+
+  "ui": {
+    "title": "Tusk Middleware",
+    "pages": [
+      { "name": "Monitor", "kind": "monitor" },
+      { "name": "Control", "kind": "control" },
+      { "name": "Settings", "kind": "settings" }
+    ]
+  }
+}

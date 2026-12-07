@@ -1,0 +1,508 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://axbis/middleware-spec.schema.json",
+  "title": "Middleware Protocol Spec",
+  "description": "벤더 ACS/ECS 문서를 구조화한 미들웨어 생성용 스펙. 4개 벤더 브랜치(Dambach/Kuka/Omron/Tusk) 역분석 기반.",
+  "type": "object",
+  "required": ["specVersion", "meta", "channels"],
+  "additionalProperties": false,
+  "properties": {
+    "specVersion": { "type": "string", "pattern": "^\\d+\\.\\d+$", "description": "스펙 포맷 버전" },
+
+    "meta": {
+      "type": "object",
+      "description": "프로젝트 식별 정보 — 생성기가 프로젝트명/네임스페이스/로고에 사용",
+      "required": ["vendorName", "systemName"],
+      "additionalProperties": false,
+      "properties": {
+        "vendorName": { "type": "string", "description": "벤더명 (예: Tusk, KUKA, Omron, Dambach)" },
+        "systemName": { "type": "string", "description": "상대 시스템 제품명 (예: Tusk ACS, K-MReS)" },
+        "specDoc": { "type": "string", "description": "근거 문서 (예: Lothar API v5.8)" },
+        "specDocVerified": { "type": "boolean", "default": false, "description": "실기 트래픽으로 문서 검증 완료 여부" },
+        "projectName": { "type": "string", "description": "생성될 솔루션명 (예: Tusk_Middleware)" },
+        "rootNamespace": { "type": "string", "default": "Middleware" },
+        "logoFile": { "type": "string", "description": "Desktop UI 로고 파일 경로" }
+      }
+    },
+
+    "channels": {
+      "type": "object",
+      "description": "활성화할 통신 채널. disabled 채널은 관련 코드/설정을 생성하지 않음",
+      "additionalProperties": false,
+      "properties": {
+        "restClient": { "$ref": "#/$defs/restClient" },
+        "restListener": { "$ref": "#/$defs/restListener" },
+        "websocketClient": { "$ref": "#/$defs/websocketClient" },
+        "tcpBinary": { "$ref": "#/$defs/tcpBinary" },
+        "mqtt": { "$ref": "#/$defs/mqtt" },
+        "amqp": { "$ref": "#/$defs/amqp" },
+        "opcua": { "$ref": "#/$defs/opcua" },
+        "modbus": { "$ref": "#/$defs/modbus" }
+      }
+    },
+
+    "endpoints": {
+      "type": "array",
+      "description": "MW가 상대 시스템(ACS 등)으로 호출하는 REST API 목록 — Contracts/Endpoints.cs 생성 근거",
+      "items": { "$ref": "#/$defs/endpoint" }
+    },
+
+    "pushChannels": {
+      "type": "array",
+      "description": "WebSocket 구독 채널 — 상대가 푸시하는 실시간 정보 (예: all_task, all_device_info)",
+      "items": { "$ref": "#/$defs/pushChannel" }
+    },
+
+    "callbacks": {
+      "type": "array",
+      "description": "상대 시스템이 MW로 호출하는 HTTP 콜백 — MW가 서버 역할 (예: /feedbackTask)",
+      "items": { "$ref": "#/$defs/callback" }
+    },
+
+    "models": {
+      "type": "array",
+      "description": "요청/응답 DTO 정의 — Shared/Contracts/*.cs 생성 근거. jsonName은 상대 시스템 문서의 원문 키",
+      "items": { "$ref": "#/$defs/model" }
+    },
+
+    "enums": {
+      "type": "array",
+      "description": "문서에 정의된 열거형 (예: MissionType, PassStrategyCode)",
+      "items": { "$ref": "#/$defs/enumDef" }
+    },
+
+    "binaryProtocol": {
+      "$ref": "#/$defs/binaryProtocol",
+      "description": "ECS 스타일 바이너리 프로토콜 정의 (REST-only 시스템이면 생략)"
+    },
+
+    "stateMapping": {
+      "type": "array",
+      "description": "상대 시스템 상태값 → 미들웨어 내부 상태 매핑 (MapTaskState 역할)",
+      "items": {
+        "type": "object",
+        "required": ["from", "to"],
+        "additionalProperties": false,
+        "properties": {
+          "entity": { "type": "string", "default": "task", "description": "매핑 대상 (task/robot/...)" },
+          "from": { "type": "string", "description": "상대 시스템의 상태 리터럴 ('*' = 나머지 전부)" },
+          "to": { "type": "string", "description": "내부 상태 코드명" }
+        }
+      }
+    },
+
+    "identifierMapping": {
+      "type": "object",
+      "description": "시스템 간 식별자 번역 규칙 — 노드명↔위치코드 등 (AcsNodeCodeResolver/DestNodeMapper 역할)",
+      "additionalProperties": false,
+      "properties": {
+        "nodeCode": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "mode": { "enum": ["explicit", "basePlusNumber", "function"], "description": "explicit=테이블, basePlusNumber='D-4'→base+4-1 패턴" },
+            "base": { "type": "integer", "description": "basePlusNumber 모드의 기준값" },
+            "entries": { "type": "object", "additionalProperties": { "type": "string" }, "description": "explicit 모드: {acsNodeName: ecsCode}" }
+          }
+        },
+        "priorityBands": {
+          "type": "array",
+          "description": "시나리오별 우선순위 구간 (구간 폭 > 세부조정 범위 원칙)",
+          "items": {
+            "type": "object",
+            "required": ["name", "value"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string" },
+              "value": { "type": "integer" },
+              "note": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+
+    "timing": {
+      "type": "object",
+      "description": "통신 파라미터 — App.config / Network.Json 생성 근거",
+      "additionalProperties": false,
+      "properties": {
+        "heartbeatIntervalMs": { "type": "integer", "minimum": 0 },
+        "heartbeatTimeoutCount": { "type": "integer", "minimum": 1 },
+        "reconnectDelayMs": { "type": "integer", "minimum": 0 },
+        "httpTimeoutSeconds": { "type": "integer", "minimum": 1 },
+        "httpConnectTimeoutSeconds": { "type": "integer", "minimum": 1 },
+        "pooledConnectionLifetimeMinutes": { "type": "integer", "minimum": 1 },
+        "pollIntervalMs": { "type": "integer", "minimum": 100, "description": "상태 폴링 주기" },
+        "ioPollIntervalMs": { "type": "integer", "minimum": 10, "description": "IO 폴링 주기" },
+        "pageQuerySize": { "type": "integer", "minimum": 1, "description": "목록 조회 pageSize 미지정 시 누락 방지용 기본값" }
+      }
+    },
+
+    "persistence": {
+      "type": "object",
+      "description": "로그/상태 영속화 정의 — Database/schema.sql 생성 근거",
+      "additionalProperties": false,
+      "properties": {
+        "provider": { "enum": ["sqlite", "sqlserver", "postgresql"] },
+        "backup": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": { "enum": ["vacuumInto", "native"] },
+            "scheduleCron": { "type": "string" }
+          }
+        },
+        "tables": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "columns"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string" },
+              "columns": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["name", "type"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": { "type": "string" },
+                    "type": { "type": "string" },
+                    "primaryKey": { "type": "boolean" },
+                    "autoIncrement": { "type": "boolean" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+
+    "ui": {
+      "type": "object",
+      "description": "Desktop(WPF) 생성 정의",
+      "additionalProperties": false,
+      "properties": {
+        "title": { "type": "string" },
+        "pages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string" },
+              "kind": { "enum": ["monitor", "control", "settings"], "description": "모니터/제어/설정 중 템플릿 선택" }
+            }
+          }
+        }
+      }
+    }
+  },
+
+  "$defs": {
+    "portOrRef": {
+      "description": "포트 번호 또는 Network.Json 설정 키 참조. {amrServerPort} 형태의 문자열이면 생성기가 설정 바인딩으로 처리",
+      "anyOf": [
+        { "type": "integer", "minimum": 1, "maximum": 65535 },
+        { "type": "string", "pattern": "^\\{[A-Za-z][A-Za-z0-9_]*\\}$" }
+      ]
+    },
+
+    "restClient": {
+      "type": "object",
+      "description": "MW → 상대 시스템 outbound REST",
+      "required": ["enabled", "baseUrl"],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "baseUrl": { "type": "string", "description": "예: http://{amrIP}:{amrPort} — Network.Json 키 참조 허용" },
+        "auth": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "enum": ["loginSession", "apiKey", "none"] },
+            "loginPath": { "type": "string", "description": "loginSession 방식의 로그인 엔드포인트" },
+            "reloginOnRecover": { "type": "boolean", "description": "복구 감지 시 재로그인 (ACS 재시작 세션 소실 대비)" }
+          }
+        },
+        "commFailureThreshold": { "type": "integer", "default": 3, "description": "연속 실패 N회 → 끊김 판정" }
+      }
+    },
+
+    "restListener": {
+      "type": "object",
+      "description": "상대 시스템 → MW inbound HTTP (MW가 서버)",
+      "required": ["enabled", "port"],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "port": { "$ref": "#/$defs/portOrRef" },
+        "alwaysCloseResponse": { "type": "boolean", "default": true, "description": "예외 시에도 resp.Close() 보장 (ACS 타임아웃 방지 패턴)" }
+      }
+    },
+
+    "websocketClient": {
+      "type": "object",
+      "required": ["enabled"],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "url": { "type": "string" },
+        "reconnectDelayMs": { "type": "integer", "minimum": 0 }
+      }
+    },
+
+    "tcpBinary": {
+      "type": "object",
+      "description": "ECS 스타일 바이너리 TCP 채널",
+      "required": ["enabled", "role"],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "role": { "enum": ["server", "client"], "description": "MW가 Listen(server)인지 Connect(client)인지" },
+        "port": { "type": "integer" },
+        "host": { "type": "string" },
+        "zombieDetection": {
+          "type": "object",
+          "description": "반개방 소켓/무응답 감지 (BarcodeService 패턴)",
+          "additionalProperties": false,
+          "properties": {
+            "noBytesTimeoutMs": { "type": "integer", "minimum": 0, "description": "이 시간 동안 바이트 0이면 좀비로 판정, 0=비활성" }
+          }
+        }
+      }
+    },
+
+    "mqtt": {
+      "type": "object",
+      "required": ["enabled"],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "broker": { "type": "string" },
+        "topics": { "type": "array", "items": { "type": "string" } },
+        "clientId": { "type": "string", "description": "MQTT Client ID (예: TuskHMI, KukaHMI) — MQTTClient.cs 생성에 사용" },
+        "defaultSubscribeTopic": { "type": "string", "description": "기본 구독 토픽 (예: tusk/example/signal)" }
+      }
+    },
+
+    "amqp": {
+      "type": "object",
+      "required": ["enabled"],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "host": { "type": "string" },
+        "queue": { "type": "string" },
+        "connectionName": { "type": "string", "description": "AMQP 연결 이름 — AMQPClient.cs 생성에 사용" },
+        "defaultSubscribeQueue": { "type": "string", "description": "기본 구독 큐 (예: kuka.example.signal)" }
+      }
+    },
+
+    "opcua": {
+      "type": "object",
+      "required": ["enabled"],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "host": { "type": "string" },
+        "port": { "$ref": "#/$defs/portOrRef" },
+        "nodeIds": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+
+    "modbus": {
+      "type": "object",
+      "required": ["enabled"],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "host": { "type": "string" },
+        "port": { "$ref": "#/$defs/portOrRef" },
+        "registers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "address"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string" },
+              "address": { "type": "integer", "minimum": 0 },
+              "kind": { "enum": ["coil", "discreteInput", "holdingRegister", "inputRegister"] },
+              "bitOffset": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
+      }
+    },
+
+    "endpoint": {
+      "type": "object",
+      "required": ["id", "method", "path"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9]*$", "description": "C# 상수명이 됨 (예: CreateTask)" },
+        "group": { "enum": ["task", "storage", "map", "robot", "alarm", "container", "policy", "system"], "description": "Endpoints.cs 내 그룹 주석" },
+        "method": { "enum": ["GET", "POST", "PUT", "DELETE"] },
+        "path": { "type": "string", "pattern": "^/" },
+        "requestModel": { "type": "string", "description": "models[]의 name 참조" },
+        "responseModel": { "type": "string", "description": "models[]의 name 참조" },
+        "paged": { "type": "boolean", "default": false, "description": "true면 pageSize 명시 필요 경고 태깅" },
+        "description": { "type": "string" }
+      }
+    },
+
+    "pushChannel": {
+      "type": "object",
+      "required": ["id", "path", "requestPayload"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9]*$" },
+        "path": { "type": "string", "pattern": "^/" },
+        "requestPayload": { "type": "string", "description": "정의서 원문 payload (예: all_task)" },
+        "responseModel": { "type": "string" },
+        "description": { "type": "string" }
+      }
+    },
+
+    "callback": {
+      "type": "object",
+      "required": ["id", "method", "path", "requestModel"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9]*$" },
+        "method": { "enum": ["GET", "POST", "PUT"] },
+        "path": { "type": "string", "pattern": "^/" },
+        "requestModel": { "type": "string" },
+        "successResponse": {
+          "type": "object",
+          "description": "상대가 정상으로 인정하는 응답 본문 (예: {code:200,msg:success})",
+          "additionalProperties": { "type": ["string", "integer", "boolean"] }
+        },
+        "unknownPathResponse": { "enum": ["404", "200"], "default": "404" },
+        "description": { "type": "string" }
+      }
+    },
+
+    "model": {
+      "type": "object",
+      "required": ["name", "kind", "properties"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9]*$", "description": "C# 클래스명" },
+        "kind": { "enum": ["request", "response", "dto", "webSocket"] },
+        "description": { "type": "string" },
+        "array": { "type": "boolean", "default": false, "description": "true면 List<T> 래핑" },
+        "modelRef": { "type": "string", "description": "array=true일 때 요소 모델 name 참조 (예: TaskInfoList → TaskInfo)" },
+        "properties": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/property" }
+        }
+      }
+    },
+
+    "property": {
+      "type": "object",
+      "required": ["name", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "description": "C# 프로퍼티명" },
+        "jsonName": { "type": "string", "description": "상대 시스템 문서의 원문 JSON 키 (JsonProperty)" },
+        "type": { "enum": ["string", "int", "long", "double", "bool", "datetime", "object", "array", "enum"] },
+        "itemType": { "enum": ["string", "int", "long", "double", "bool", "object", "enum"], "description": "type=array일 때 요소 타입" },
+        "enumRef": { "type": "string", "description": "enums[]의 name 참조" },
+        "modelRef": { "type": "string", "description": "중첩 모델 참조" },
+        "required": { "type": "boolean", "default": false },
+        "nullable": { "type": "boolean", "default": false },
+        "default": { "description": "C# 기본값 (예: 빈 문자열, 50)" },
+        "stringFromNumber": { "type": "boolean", "default": false, "description": "상대가 숫자를 문자열로 보내는 경우 AllowReadingFromString 대응" },
+        "description": { "type": "string" }
+      }
+    },
+
+    "enumDef": {
+      "type": "object",
+      "required": ["name", "values"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9]*$" },
+        "description": { "type": "string" },
+        "values": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string" },
+              "wireValue": { "type": ["string", "integer"], "description": "상대 시스템에 보내는 원문 값" },
+              "description": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+
+    "binaryProtocol": {
+      "type": "object",
+      "description": "ECS 스타일 바이너리 프로토콜 — 파서/빌더 생성 근거",
+      "required": ["framing", "messages"],
+      "additionalProperties": false,
+      "properties": {
+        "framing": {
+          "type": "object",
+          "required": ["stx", "etx", "chkAlgorithm"],
+          "additionalProperties": false,
+          "properties": {
+            "stx": { "type": "integer" },
+            "etx": { "type": "integer" },
+            "chkAlgorithm": { "enum": ["xor", "sum", "crc16", "none"] },
+            "chkRange": { "type": "string", "description": "예: [TYPE..DATA]" },
+            "endianness": { "enum": ["big", "little"], "default": "big" },
+            "maxFrameSize": { "type": "integer", "minimum": 1 },
+            "lengthOffset": { "type": "integer", "minimum": 0, "description": "LEN 필드 위치" },
+            "lengthIncludesChk": { "type": "boolean", "default": false, "description": "Tusk 사례: CHK 포함 여부 스펙과 실기가 달랐던 항목" }
+          }
+        },
+        "messages": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["id", "name", "direction"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "integer", "description": "MSG_ID (10진)" },
+              "name": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9]*$" },
+              "direction": { "enum": ["mw->peer", "peer->mw", "both"] },
+              "ack": { "enum": ["required", "none"], "default": "none" },
+              "lengthMode": { "enum": ["computed", "fixed"], "default": "computed", "description": "fixed=스펙 LEN 무시하고 고정길이 처리 (MachineStatus 사례)" },
+              "totalLength": { "type": "integer", "description": "lengthMode=fixed일 때 전체 프레임 길이" },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["name", "offset", "length", "type"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": { "type": "string" },
+                    "offset": { "type": "integer", "minimum": 0 },
+                    "length": { "type": "integer", "minimum": 1 },
+                    "type": { "enum": ["u8", "u16", "u32", "bytes", "ascii", "bcd"] },
+                    "encoding": { "type": "string", "description": "ascii 타입의 인코딩 (기본 ASCII)" },
+                    "description": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

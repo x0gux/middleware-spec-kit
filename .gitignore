@@ -1,0 +1,16 @@
+# .NET 빌드 산출물
+bin/
+obj/
+*.user
+.vs/
+
+# IDE
+.idea/
+*.swp
+
+# OS
+.DS_Store
+
+# 임시
+*.log
+crash.log

@@ -1,0 +1,132 @@
+{
+  "specVersion": "1.0",
+
+  "meta": {
+    "vendorName": "KUKA",
+    "systemName": "K-MReS",
+    "specDoc": "K-MReS REST API",
+    "specDocVerified": false,
+    "projectName": "Kuka_Middleware",
+    "rootNamespace": "Middleware",
+    "logoFile": "KUKA_Logo.png"
+  },
+
+  "channels": {
+    "restClient": {
+      "enabled": true,
+      "baseUrl": "http://{amrIP}:{amrPort}",
+      "auth": { "kind": "none" },
+      "commFailureThreshold": 3
+    },
+    "restListener": { "enabled": true, "port": "{amrServerPort}" },
+    "websocketClient": { "enabled": false, "url": "" },
+    "tcpBinary": { "enabled": false, "role": "server", "port": 0 },
+    "mqtt": { "enabled": false, "broker": "", "topics": [] },
+    "amqp": { "enabled": false, "host": "", "queue": "" },
+    "opcua": { "enabled": true, "host": "{opcuaIP}", "port": "{opcuaPort}", "nodeIds": [] },
+    "modbus": { "enabled": true, "host": "{modbusIP}", "port": "{modbusPort}", "registers": [] }
+  },
+
+  "endpoints": [
+    { "id": "SubmitMission", "group": "task", "method": "POST", "path": "/api/mission/submit",
+      "requestModel": "SubmitMissionRequestBody", "responseModel": "KukaResponse",
+      "description": "Tusk의 CreateTask에 해당 — KUKA는 mission 개념 사용" }
+  ],
+
+  "callbacks": [
+    { "id": "MissionStatusCallback", "method": "POST", "path": "/api/mission/status",
+      "requestModel": "MissionCallbackBody",
+      "successResponse": { "code": 200, "msg": "success" } }
+  ],
+
+  "models": [
+    {
+      "name": "KukaResponse", "kind": "response",
+      "properties": [
+        { "name": "code", "jsonName": "code", "type": "int", "required": true },
+        { "name": "msg", "jsonName": "msg", "type": "string" }
+      ]
+    },
+    {
+      "name": "SubmitMissionRequestBody", "kind": "request",
+      "description": "AMR API Submit Mission Request Body (This Program -> K-MReS)",
+      "properties": [
+        { "name": "orgId", "jsonName": "orgId", "type": "string", "required": true,
+          "default": "KUKA", "description": "고정값" },
+        { "name": "requestId", "jsonName": "requestId", "type": "string", "required": true },
+        { "name": "missionCode", "jsonName": "missionCode", "type": "string", "required": true },
+        { "name": "missionType", "jsonName": "missionType", "type": "enum", "enumRef": "MissionType",
+          "default": "MOVE" },
+        { "name": "robotIds", "jsonName": "robotIds", "type": "array", "itemType": "string",
+          "description": "Tusk는 단일 taskId, KUKA는 robotIds 배열" },
+        { "name": "priority", "jsonName": "priority", "type": "int",
+          "default": 50, "description": "Tusk 기본 10과 다른 체계" },
+        { "name": "templateCode", "jsonName": "templateCode", "type": "string" },
+        { "name": "lockRobotAfterFinish", "jsonName": "lockRobotAfterFinish", "type": "bool",
+          "default": false },
+        { "name": "missionData", "jsonName": "missionData", "type": "array", "itemType": "object",
+          "modelRef": "MissionDataBase" }
+      ]
+    },
+    {
+      "name": "MissionDataBase", "kind": "dto",
+      "description": "movement/rackMovement 등 타입별 파생 — 생성기는 C# 상속/판별 구조 생성",
+      "properties": [
+        { "name": "sequence", "jsonName": "sequence", "type": "int", "default": 0 },
+        { "name": "position", "jsonName": "position", "type": "string" },
+        { "name": "type", "jsonName": "type", "type": "string",
+          "default": "NODE_POINT", "description": "고정 리터럴" },
+        { "name": "passStrategy", "jsonName": "passStrategy", "type": "enum", "enumRef": "PassStrategyCode" }
+      ]
+    },
+    {
+      "name": "MissionCallbackBody", "kind": "request",
+      "properties": [
+        { "name": "requestId", "jsonName": "requestId", "type": "string" },
+        { "name": "missionCode", "jsonName": "missionCode", "type": "string" },
+        { "name": "status", "jsonName": "status", "type": "string" }
+      ]
+    }
+  ],
+
+  "enums": [
+    {
+      "name": "MissionType",
+      "description": "K-MReS 미션 유형",
+      "values": [
+        { "name": "MOVE", "wireValue": "MOVE" },
+        { "name": "RACK_MOVEMENT", "wireValue": "RACK_MOVEMENT" }
+      ]
+    },
+    {
+      "name": "PassStrategyCode",
+      "values": [
+        { "name": "AUTO", "wireValue": "AUTO" }
+      ]
+    }
+  ],
+
+  "stateMapping": [
+    { "entity": "mission", "from": "CREATED", "to": "WAIT" },
+    { "entity": "mission", "from": "RUNNING", "to": "RUN" },
+    { "entity": "mission", "from": "COMPLETED", "to": "DONE" },
+    { "entity": "mission", "from": "*", "to": "FAIL" }
+  ],
+
+  "timing": {
+    "reconnectDelayMs": 3000,
+    "httpTimeoutSeconds": 5,
+    "httpConnectTimeoutSeconds": 3,
+    "pooledConnectionLifetimeMinutes": 1,
+    "pollIntervalMs": 2000
+  },
+
+  "ui": {
+    "title": "KUKA Middleware",
+    "pages": [
+      { "name": "Monitor", "kind": "monitor" },
+      { "name": "Control", "kind": "control" },
+      { "name": "Settings", "kind": "settings" }
+    ]
+  }
+}

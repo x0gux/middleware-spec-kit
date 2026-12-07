@@ -1,0 +1,217 @@
+# Middleware Spec Kit
+
+벤더 ACS/ECS 문서를 **구조화된 스펙(JSON)** 으로 입력받아, 미들웨어 코드 생성의 기준이 되는
+스키마 + 예제 + 검증기 모음.
+
+> 기반: `AxbisRobotics/Middleware_Library` 4개 벤더 브랜치(Dambach/Kuka/Omron/Tusk) 역분석.
+> 브랜치 간 공통 구조(헥사고날 아키텍처)가 템플릿 후보, 차이 부분이 스펙 항목이 됨.
+
+---
+
+## 디렉터리 구조
+
+```
+middleware-spec-kit/
+├── schema/
+│   └── middleware-spec.schema.json   ← 스펙 정의 (JSON Schema draft 2020-12)
+├── examples/
+│   ├── tusk.middleware-spec.json     ← Tusk ACS 전체 예제 (실제 코드에서 추출)
+│   └── kuka.partial.middleware-spec.json ← KUKA K-MReS 부분 예제 (mission 기반, 구조가 다른 벤더)
+├── tools/
+│   ├── validate.mjs                  ← 의존성 없는 JSON 검증기 (Node 내장만 사용)
+│   └── analyze-branches.mjs          ← 4벤더 브랜치 정규화 분석기
+├── generator/
+│   ├── MiddlewareSpecKit.sln
+│   ├── SpecGen.Core/                 ← 공유 라이브러리 (스펙 POCO·검증·Scriban 생성)
+│   ├── SpecGen/                      ← CLI 생성기
+│   └── SpecEditor/                   ← WPF 스펙 편집기 (Windows)
+└── README.md
+```
+
+---
+
+## 스펙 섹션 ↔ 생성 대상 매핑
+
+| 스펙 섹션 | 생성 대상 (Middleware_Library 기준) | 자동화율 |
+|---|---|---|
+| `meta` | 솔루션명, 네임스페이스, Desktop 로고 | 100% |
+| `channels.*` | App.config, Network.Json, DI 등록, 인프라 클라이언트 골격 | ~70% |
+| `endpoints[]` | `Shared/Contracts/Endpoints.cs` 상수 | 100% |
+| `models[]` | `Shared/Contracts/ApiRequestModels.cs` 등 DTO | ~90% |
+| `enums[]` | `Shared/Contracts/ApiEnums.cs` | 100% |
+| `pushChannels[]` | WebSocket 구독 요청 페이로드 상수 | 100% |
+| `callbacks[]` | `Communication/Infrastructure/**/Listener` 라우팅 | ~80% |
+| `binaryProtocol` | 파서/빌더 프레임 코드 (ECS 스타일) | ~70% |
+| `stateMapping[]` | `MapTaskState()` 스위치식 | 100% |
+| `identifierMapping` | NodeCodeResolver / 매핑 테이블 | ~80% |
+| `timing` | 하트비트/재연결/폴링 파라미터 기본값 | 100% |
+| `persistence` | `Database/schema.sql`, DbContext | ~90% |
+| `ui` | Desktop 프로젝트 (페이지 템플릿 선택) | ~95% |
+| (스펙 밖) | `Application/ProcessLogic.cs` — 공정 시나리오 | **수작업** |
+
+---
+
+## 사용법
+
+```bash
+# 스펙 검증
+node tools/validate.mjs schema/middleware-spec.schema.json examples/tusk.middleware-spec.json
+
+# 결과
+# ✅ examples/tusk.middleware-spec.json — 스펙 유효
+```
+
+### 검증기가 잡는 오류 예시
+
+- 필수 섹션/속성 누락 (`meta.systemName` 등)
+- enum 위반 (HTTP 메서드, auth.kind, 채널 종류)
+- C# 식별자 규칙 위반 (`1BadName` → `^[A-Za-z][A-Za-z0-9]*$`)
+- API 경로 형식 위반 (`/`로 시작해야 함)
+- 수치 범위 위반 (pollIntervalMs ≥ 100 등)
+- 스펙에 없는 속성 (additionalProperties=false — 오타 방지)
+
+---
+
+## 스펙 설계 시 반영된 실전 규칙 (Tusk_MW에서 배운 것)
+
+스키마의 설명 필드와 기본값에 운영 교훈이 녹아 있음:
+
+1. **`paged: true`** — pageSize 미지정 시 목록 누락되던 사고 → 조회 API 태깅
+2. **`stringFromNumber`** — 상대가 숫자를 문자열로 보내는 경우 (agvExc)
+3. **`lengthMode: fixed` + `lengthIncludesChk`** — 스펙 문서 LEN이 틀렸던 MachineStatus 사례
+4. **`reloginOnRecover`** — ACS 재시작 후 세션 소실 → 복구 감지 시 재로그인
+5. **`commFailureThreshold`** — 연속 3회 실패 → 끊김 판정 (로그 폭탄 방지)
+6. **`alwaysCloseResponse`** — 콜백 핸들러 예외 시에도 resp.Close() 보장 (ACS 타임아웃 방지)
+7. **`zombieDetection.noBytesTimeoutMs`** — 반개방 소켓 감지 (무응답 = 좀비)
+8. **`identifierMapping.nodeCode.mode: basePlusNumber`** — 노드명 물리 번호 파싱 (배열 순번 버그 방지)
+9. **`priorityBands`** — 구간 폭 > 세부조정 범위 원칙 (우선순위 역전 방지)
+10. **`specDocVerified`** — 문서를 실기 트래픽으로 검증했는지 표시 (검증 전 배포 금지 게이트)
+
+---
+
+## 다음 단계 (로드맵)
+
+1. ✅ **1단계 — 스펙 스키마 설계** (완료: 이 문서)
+2. ✅ **2단계 — 템플릿 추출 + 생성기** (완료: `generator/SpecGen.Core` + CLI)
+3. ✅ **3단계 — 스펙 편집기 폼** (완료: `generator/SpecEditor` — WPF)
+4. ✅ **4단계 — 확장 템플릿 (채널 계열)** (완료: MQTT/AMQP/OPC-UA/Modbus 12종)
+5. **5단계 — 실측 검증 도구**: 캡처 프레임(hex) vs 스펙 대조 → `specDocVerified` 갱신
+6. **6단계(후보)** — Enterprise(Client/Server) 계열 템플릿, Desktop UI 템플릿, Orchestrator 부분 생성
+
+---
+
+## 3단계 결과: WPF 스펙 편집기 (generator/SpecEditor)
+
+### 구조
+
+```
+generator/
+├── MiddlewareSpecKit.sln
+├── SpecGen.Core/            ← 공유 라이브러리 (스펙 POCO + 검증 + Scriban 생성, 템플릿 임베디드)
+│   ├── Spec.cs              ← 스펙 POCO (JsonExtensionData로 미편집 섹션 보존)
+│   ├── SpecService.cs       ← Load/Save/Validate (오류+경고 2단계)
+│   └── CodeGenerator.cs     ← 템플릿 렌더 + Network.Json 바인딩 + 중복 검사
+├── SpecGen/                 ← CLI (검증 실패 시 생성 차단, --skip-validate로 강제)
+└── SpecEditor/              ← WPF 편집기 (Windows에서 실행, macOS에서도 빌드 가능)
+```
+
+### 편집기 기능
+
+- **열기/저장** — middleware-spec.json (camelCase, 원본 라운드트립 보존)
+- 탭: 기본정보 · Endpoints 그리드 · Callbacks 그리드 · 푸시채널 그리드 · 모델+프로퍼티 마스터-디테일 · 열거형+값 · 통신 파라미터
+- **[검증]** — 오류(식별자 규칙/경로 형식/참조 무결성/중복 ID/최소값) + 경고(중복 경로, 미검증 문서)를 하단 목록 표시
+- **[생성...]** — 검증 통과 시에만 폴더 선택 → SpecGen.Core로 코드 생성, 파일별 결과 표시
+- 미편집 섹션(binaryProtocol, identifierMapping, stateMapping, persistence 등)은 JSON 원본 그대로 보존
+
+### 실행 방법 (Windows)
+
+```bash
+cd generator/SpecEditor
+dotnet run
+```
+
+> 개발은 macOS에서 `dotnet build`로 검증(EnableWindowsTargeting)했으며, 실행은 Windows 필요.
+
+### 검증기 규칙 (SpecService.Validate)
+
+| 종류 | 규칙 |
+|---|---|
+| 오류 | meta 필수, C# 식별자 패턴, 경로 `/` 시작, HTTP 메서드, kind/타입 화이트리스트, enumRef/modelRef 참조 무결성, 중복 ID/이름, stateMapping `*` 1개, 타이밍 최소값, 포트 형식 |
+| 경고 | specDocVerified=false(배포 금지 게이트), 중복 경로(endpoint↔callback), paged인데 응답모델 없음 |
+
+---
+
+## 2단계 결과: Scriban 생성기 (generator/SpecGen)
+
+### 브랜치 정규화 분석 (tools/analyze-branches.mjs)
+
+벤더 토큰(이름/로고) 치환 후 남는 차이로 측정한 4브랜치 비교:
+
+| 판정 | 파일 수 | 의미 |
+|---|---|---|
+| 완전동일 | 9 | 무변경 복사 템플릿 |
+| 고템플릿(≤20% 차이) | 20 | 소량 치환만으로 생성 가능 (Ports, MQTT/AMQP/PLC/Enterprise 클라이언트 등) |
+| 부분(21~60%) | 18 | 골격 생성 + 부분 수작업 (Orchestrator, MainWindow, AMR 어댑터) |
+| 벤더전용(>60%) | 12 | 수작업 영역 (Contracts 모델 전부, ProcessLogic, map_Default.json) |
+
+### 생성기 사용법
+
+```bash
+cd generator/SpecGen
+dotnet run -- ../../examples/tusk.middleware-spec.json <출력디렉터리>
+```
+
+템플릿 6종 (`generator/SpecGen/templates/`):
+`Endpoints.cs` · `ApiEnums.cs` · `ApiRequestModels.cs` · `ApiResponseModels.cs` · `Network.Json` · `schema.sql`
+
+### 검증 결과 (tusk.middleware-spec.json 기준)
+
+- **실제 Tusk 브랜치 API 경로 커버리지: 17/17 (100%)**
+- Endpoints.cs 코드 구조 일치율: 76% (차이 = WebSocketRequestPayloads 클래스 등 보조 요소)
+- KUKA 스펙으로도 동일 파이프라인 동작 (크로스벤더 재사용 입증) —
+  생성된 `SubmitMissionRequestBody`는 실제 KUKA 브랜치와 필드·기본값("KUKA", 50, MissionType.MOVE)까지 일치
+- 생성기 내장 품질 검사: 중복 경로/ID 경고 (예: endpoint와 callback에 같은 path 등록 시)
+
+### 생성기 개발 중 발견한 스키마 개선사항 (검증 사이클이 작동한 사례)
+
+1. `portOrRef` 타입 — `{amrServerPort}` 형태의 설정 키 참조 허용
+2. `modelRef` — 배열 래퍼 모델(TaskInfoList → TaskInfo) 참조
+3. Scriban `||`는 boolean 반환 — JSON 키 coalescing은 if/else로 구현
+4. enum 프로퍼티는 const-string 클래스 매칭을 위해 C# `string` 타입으로 생성
+
+---
+
+## 4단계 결과: 채널 계열 템플릿 12종 (Port/Adapter/Client)
+
+### 정규화 분석이 밝힌 사실
+
+고템플릿 20종의 실제 차이는 **주석 표현·공백·상수 2~4개** 수준이었음:
+
+| 파일 | 브랜치 간 실제 차이 |
+|---|---|
+| IMQTTPort/IModbusPort | 주석 문구만 (구독↔토픽 구독 등) — 코드 100% 동일 |
+| OPCUAClient | 공백 1개 |
+| MQTTClient/AMQPClient | **상수 2개씩** (DefaultClientId "HMI"↔"KukaHMI", 구독 토픽/큐) |
+| 나머지 Adapter들 | 주석·빈 줄 |
+
+→ **Tusk 브랜치를 표준 템플릿으로 채택**, 유일한 파라미터는 MQTT/AMQP 식별 상수.
+
+### 추가된 템플릿 (채널 게이팅 — spec.channels.X.enabled가 true일 때만 생성)
+
+| 채널 | 생성 파일 (3종씩) |
+|---|---|
+| mqtt | Ports/IOT/IMQTTPort.cs · Adapters/IOT/MQTTAdapter.cs · Infrastructure/IOT/MQTTClient.cs |
+| amqp | Ports/IOT/IAMQPPort.cs · Adapters/IOT/AMQPAdapter.cs · Infrastructure/IOT/AMQPClient.cs |
+| opcua | Ports/Plc/IOpcuaPort.cs · Adapters/Plc/OPCUAAdapter.cs · Infrastructure/Plc/OPCUAClient.cs |
+| modbus | Ports/Plc/IModbusPort.cs · Adapters/Plc/MODBUSAdapter.cs · Infrastructure/Plc/MODBUSClient.cs |
+
+### 검증 결과
+
+- Tusk 스펙 생성 15개 파일 (기본 6 + MQTT/OPC-UA/Modbus 9, AMQP 비활성→미생성 ✓)
+- **실제 Tusk 브랜치와 8/9 바이트 수준 완전일치**
+  - MQTTClient 1개만 의도된 차이: 스펙의 clientId("TuskHMI")/토픽 주입
+- BOM 유무도 템플릿 원본 그대로 재현 (OPCUAAdapter만 BOM 보유 — 감지 후 재현)
+- 네임스페이스는 `{{ spec.meta.rootNamespace }}`로 파라미터화
+
+> 생성된 채널 파일은 Axbis의 `Core.Network` NuGet 패키지(이벤트 인자 타입 등)를 참조하므로
+> 그 환경에서 컴파일됨 — 스펙 킷 자체 빌드에는 불필요.
