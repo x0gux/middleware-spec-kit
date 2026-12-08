@@ -133,8 +133,8 @@ public static class SpecService
             if (t.HeartbeatTimeoutCount is < 1) r.Errors.Add("timing.heartbeatTimeoutCount ≥ 1 필요");
         }
 
-        // ── 채널 포트 형식 ──
-        if (spec.Channels?.RestListener?.Port is string s && !PortRefPattern.IsMatch(s) && !int.TryParse(s, out _))
+        // ── 채널 포트 형식 (스키마 portOrRef anyOf와 정렬: 정수 또는 {설정키} 문자열만) ──
+        if (spec.Channels?.RestListener?.Port is string s && !PortRefPattern.IsMatch(s))
             r.Errors.Add($"channels.restListener.port: '{s}'는 포트 번호 또는 {{설정키}} 형식이어야 함");
 
         return r;

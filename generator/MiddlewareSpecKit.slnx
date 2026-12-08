@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="SpecEditor/SpecEditor.csproj" />
   <Project Path="SpecGen.Core/SpecGen.Core.csproj" />
+  <Project Path="SpecGen.Core.Tests/SpecGen.Core.Tests.csproj" />
   <Project Path="SpecGen/SpecGen.csproj" />
 </Solution>
