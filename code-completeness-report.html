@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Middleware 코드 완성도 분석 보고서</title>
+<title>Middleware 코드 완성도 분석 보고서 (v2)</title>
 <style>
   :root {
     --bg: #0e1420;
@@ -61,6 +61,7 @@
     background: radial-gradient(circle, rgba(76,141,255,.35), transparent 70%);
     filter: blur(6px);
   }
+  header.hero .eyebrow-row { display: flex; gap: 10px; flex-wrap: wrap; }
   header.hero .eyebrow {
     display: inline-flex; align-items: center; gap: 8px;
     font-size: 12.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
@@ -69,6 +70,7 @@
     border: 1px solid rgba(76,141,255,.35);
     padding: 6px 14px; border-radius: 100px;
   }
+  header.hero .eyebrow.v2 { color: var(--good); background: var(--good-bg); border-color: rgba(52,211,153,.4); letter-spacing: .06em; }
   header.hero h1 {
     margin: 18px 0 10px;
     font-size: clamp(26px, 4vw, 40px);
@@ -77,7 +79,7 @@
     letter-spacing: -.02em;
   }
   header.hero h1 span { background: linear-gradient(90deg, #7db1ff, #b39bff); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  header.hero p.sub { color: var(--muted); margin: 0; font-size: 15.5px; max-width: 760px; }
+  header.hero p.sub { color: var(--muted); margin: 0; font-size: 15.5px; max-width: 780px; }
   .meta-grid {
     display: flex; flex-wrap: wrap; gap: 10px 26px;
     margin-top: 22px; padding-top: 20px;
@@ -116,7 +118,9 @@
   .score-card.good .value { color: var(--good); }
   .score-card.warn .value { color: var(--warn); }
   .score-card.bad .value { color: var(--bad); }
-  .donut-wrap { display: flex; align-items: center; gap: 18px; }
+  .delta { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 6px; margin-left: 8px; vertical-align: middle; }
+  .delta.up { color: var(--good); background: var(--good-bg); }
+  .delta.flat { color: var(--info); background: var(--info-bg); }
 
   /* Progress bars */
   .bar { height: 9px; border-radius: 100px; background: #0b111c; overflow: hidden; border: 1px solid var(--line); }
@@ -158,23 +162,33 @@
   .b-bad  { color: var(--bad);  background: var(--bad-bg);  border: 1px solid rgba(248,113,113,.35); }
   .b-info { color: var(--info); background: var(--info-bg); border: 1px solid rgba(56,189,248,.35); }
 
+  /* Changelog */
+  .changes { display: grid; gap: 12px; }
+  .change {
+    display: grid; grid-template-columns: 120px 1fr; gap: 16px; align-items: start;
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px;
+  }
+  .change .cm-tag { font-size: 11.5px; font-weight: 800; text-align: center; padding: 6px 4px; border-radius: 8px; }
+  .tag-fixed { color: #052e20; background: #34d399; }
+  .tag-partial { color: #1a1300; background: #fbbf24; }
+  .tag-doc { color: #06243a; background: #38bdf8; }
+  .change .cm-file { font-family: "Cascadia Code","Consolas",monospace; font-size: 13px; color: #dbe6f7; font-weight: 700; }
+  .change .cm-desc { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .change .cm-desc b { color: var(--text); }
+
   /* File detail cards */
   .file-card {
     background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
     padding: 26px 26px 22px; box-shadow: var(--shadow); margin-bottom: 20px;
     position: relative; overflow: hidden;
   }
-  .file-card::before {
-    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
-  }
+  .file-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; }
   .file-card.good::before { background: linear-gradient(180deg,#34d399,#22c58f); }
   .file-card.warn::before { background: linear-gradient(180deg,#fbbf24,#f59e0b); }
   .file-card.bad::before  { background: linear-gradient(180deg,#f87171,#ef4444); }
   .file-card .fc-head { display: flex; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
   .file-card .fc-title { flex: 1 1 320px; }
-  .file-card .fc-title .fn {
-    font-family: "Cascadia Code", "Consolas", monospace; font-size: 16px; font-weight: 700; color: #dbe6f7;
-  }
+  .file-card .fc-title .fn { font-family: "Cascadia Code", "Consolas", monospace; font-size: 16px; font-weight: 700; color: #dbe6f7; }
   .file-card .fc-title .fp { font-size: 12px; color: var(--faint); margin-top: 3px; word-break: break-all; }
   .file-card .fc-score { display: flex; align-items: center; gap: 12px; flex: none; }
   .file-card .fc-score .ring {
@@ -187,25 +201,20 @@
   .ring.warn { border-color: var(--warn); color: var(--warn); background: var(--warn-bg); }
   .ring.bad  { border-color: var(--bad);  color: var(--bad);  background: var(--bad-bg); }
   .fc-meta { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0 16px; }
-  .chip {
-    font-size: 11.5px; color: var(--muted); background: var(--card-2);
-    border: 1px solid var(--line); padding: 3px 10px; border-radius: 8px;
-  }
+  .chip { font-size: 11.5px; color: var(--muted); background: var(--card-2); border: 1px solid var(--line); padding: 3px 10px; border-radius: 8px; }
+  .chip.up { color: var(--good); border-color: rgba(52,211,153,.4); }
   .fc-body { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 8px; }
-  .fc-col h4 {
-    font-size: 12px; text-transform: uppercase; letter-spacing: .08em;
-    color: var(--muted); margin: 0 0 8px; font-weight: 700;
-  }
+  .fc-col h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 8px; font-weight: 700; }
   .fc-col ul { margin: 0; padding-left: 18px; }
   .fc-col li { font-size: 13px; margin-bottom: 5px; color: #cdd8e9; }
   .fc-col.ok li::marker { color: var(--good); }
   .fc-col.gap li::marker { color: var(--bad); }
   .fc-note {
     margin-top: 16px; padding: 12px 14px; border-radius: 10px;
-    font-size: 12.8px; color: #d7e0ef;
-    background: var(--card-2); border: 1px dashed var(--line);
+    font-size: 12.8px; color: #d7e0ef; background: var(--card-2); border: 1px dashed var(--line);
   }
   .fc-note b { color: var(--warn); }
+  .fc-note.ok b { color: var(--good); }
 
   /* Issue list */
   .issue {
@@ -213,20 +222,20 @@
     background: var(--card); border: 1px solid var(--line); border-radius: 12px;
     padding: 16px 18px; margin-bottom: 12px; align-items: start;
   }
+  .issue.resolved { opacity: .82; border-style: dashed; }
   .issue .sev { font-size: 11.5px; font-weight: 800; text-align: center; padding: 6px 4px; border-radius: 8px; }
   .sev-critical { color: #fff; background: #dc2626; }
   .sev-high { color: #fff; background: #ea580c; }
   .sev-med { color: #1a1300; background: #fbbf24; }
   .sev-low { color: #052e20; background: #34d399; }
-  .issue .it-title { font-weight: 700; font-size: 14px; margin-bottom: 3px; }
+  .sev-done { color: #052e20; background: #34d399; }
+  .issue .it-title { font-weight: 700; font-size: 14px; margin-bottom: 3px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
   .issue .it-loc { font-family: "Cascadia Code","Consolas",monospace; font-size: 12px; color: var(--info); }
   .issue .it-desc { font-size: 13px; color: var(--muted); margin-top: 6px; }
 
   /* Missing deps grid */
   .dep-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px,1fr)); gap: 12px; }
-  .dep {
-    background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px;
-  }
+  .dep { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
   .dep .dn { font-family: "Cascadia Code","Consolas",monospace; font-size: 13px; color: #ffd479; font-weight: 700; }
   .dep .dd { font-size: 12px; color: var(--muted); margin-top: 4px; }
 
@@ -234,10 +243,7 @@
   .road { position: relative; padding-left: 26px; }
   .road::before { content:""; position:absolute; left:8px; top:6px; bottom:6px; width:2px; background: var(--line); }
   .road-item { position: relative; margin-bottom: 20px; }
-  .road-item::before {
-    content:""; position:absolute; left:-22px; top:6px; width:12px; height:12px; border-radius:50%;
-    background: var(--accent); box-shadow: 0 0 0 4px rgba(76,141,255,.18);
-  }
+  .road-item::before { content:""; position:absolute; left:-22px; top:6px; width:12px; height:12px; border-radius:50%; background: var(--accent); box-shadow: 0 0 0 4px rgba(76,141,255,.18); }
   .road-item.p1::before { background: var(--bad); box-shadow: 0 0 0 4px rgba(248,113,113,.18); }
   .road-item.p2::before { background: var(--warn); box-shadow: 0 0 0 4px rgba(251,191,36,.18); }
   .road-item.p3::before { background: var(--info); box-shadow: 0 0 0 4px rgba(56,189,248,.18); }
@@ -257,7 +263,7 @@
   @media (max-width: 780px) {
     .score-row { grid-template-columns: 1fr; }
     .fc-body { grid-template-columns: 1fr; }
-    .issue { grid-template-columns: 70px 1fr; }
+    .issue, .change { grid-template-columns: 70px 1fr; }
     .wrap { padding: 24px 16px 60px; }
   }
 </style>
@@ -267,17 +273,20 @@
 
   <!-- ===================== HERO ===================== -->
   <header class="hero">
-    <span class="eyebrow">Code Completeness Audit</span>
+    <div class="eyebrow-row">
+      <span class="eyebrow">Code Completeness Audit</span>
+      <span class="eyebrow v2">v2 · 재분석 반영</span>
+    </div>
     <h1>Middleware <span>코드 완성도 분석 보고서</span></h1>
     <p class="sub">
       <code>samplemiddleware</code> 폴더 내 13개 소스·구성 파일을 계층(Application / Communication / Shared)별로
-      정적 분석하여, 파일 단위 완성도·구현 갭·컴파일 리스크·누락 의존성을 정리한 보고서입니다.
+      정적 분석했습니다. <b>직전 보고서(v1) 이후 업데이트된 6개 파일</b>을 반영하여 점수와 결함 상태를 갱신했습니다.
     </p>
     <div class="meta-grid">
       <span><b>대상 경로</b> &nbsp;<code>C:\Users\AXBIS\Desktop\samplemiddleware</code></span>
       <span><b>분석 파일</b> &nbsp;13개 (.cs 10 · .sql 1 · .json 1 · 기타 1)</span>
-      <span><b>분석일</b> &nbsp;2026-12-08</span>
-      <span><b>분석 방식</b> &nbsp;정적 소스 리뷰 (실행/빌드 미수행)</span>
+      <span><b>재분석일</b> &nbsp;2026-12-08</span>
+      <span><b>변경 감지</b> &nbsp;6개 파일 갱신</span>
     </div>
   </header>
 
@@ -286,50 +295,87 @@
     <div class="sec-head">
       <span class="num">1</span>
       <h2>종합 요약</h2>
-      <span class="desc">파일 평균 vs. 시스템 실행 가능성</span>
+      <span class="desc">v1 대비 개선 반영</span>
     </div>
 
     <div class="score-row">
       <div class="score-card good">
         <div class="label">파일 단위 평균 완성도</div>
-        <div class="value">86<small>%</small></div>
+        <div class="value">90<small>%</small><span class="delta up">▲ 86→90</span></div>
         <div class="tagline">13개 파일 점수의 산술 평균</div>
-        <div class="bar" style="margin-top:14px;"><i class="fill-good" style="width:86%"></i></div>
+        <div class="bar" style="margin-top:14px;"><i class="fill-good" style="width:90%"></i></div>
       </div>
-      <div class="score-card bad">
+      <div class="score-card warn">
         <div class="label">시스템 실행 가능성</div>
-        <div class="value">35<small>%</small></div>
-        <div class="tagline">엔트리포인트·호스트·오케스트레이션 부재</div>
-        <div class="bar" style="margin-top:14px;"><i class="fill-bad" style="width:35%"></i></div>
+        <div class="value">40<small>%</small><span class="delta up">▲ 35→40</span></div>
+        <div class="tagline">호스트·오케스트레이션 여전히 부재</div>
+        <div class="bar" style="margin-top:14px;"><i class="fill-warn" style="width:40%"></i></div>
       </div>
       <div class="score-card warn">
         <div class="label">단독 빌드 가능성</div>
-        <div class="value">낮음</div>
-        <div class="tagline">컴파일 에러 1건 + 누락 타입 다수</div>
-        <div class="bar" style="margin-top:14px;"><i class="fill-warn" style="width:30%"></i></div>
+        <div class="value">중간</div>
+        <div class="tagline">문법 오류 해결 · 외부 타입 의존 남음</div>
+        <div class="bar" style="margin-top:14px;"><i class="fill-warn" style="width:60%"></i></div>
       </div>
     </div>
 
-    <div class="fc-note" style="margin-top:22px;">
-      <b>핵심 결론 —</b> 계약(Contract)·인터페이스·통신 클라이언트 계층은 <b>상당히 완성도가 높습니다.</b>
-      반면 실제 미들웨어의 두뇌에 해당하는 <b>공정 시나리오(ProcessLogic)</b>, 그리고 프로그램을 구동시키는
-      <b>엔트리포인트 / 오케스트레이터 / HTTP·WebSocket 호스트 / DB 저장소</b>가 폴더 내에 존재하지 않습니다.
-      즉, <b>"부품은 잘 만들어졌으나 조립도(구동 코드)와 핵심 로직이 빠진 상태"</b>입니다.
+    <div class="fc-note ok" style="margin-top:22px;">
+      <b>핵심 결론 —</b> 이번 업데이트로 <b>빌드를 막던 치명적 문법 오류(<code>True</code>→<code>true</code>)가 해결</b>되었고,
+      <b>공정 콜백이 스펙 성공 응답(JSON)을 반환</b>하도록 보완되었으며, <b>OPCUA EndPoint 플레이스홀더(<code>":"</code>)도 실제 IP:Port</b>로 수정되었습니다.
+      다만 <b>엔트리포인트/오케스트레이터/HTTP·WebSocket 호스트</b>와 <b>Core.Network 등 외부 의존성</b>은 여전히 폴더 내에 없어,
+      "부품은 거의 완성, 조립도(구동 코드)와 핵심 시나리오는 남은 상태"라는 구조적 진단은 유효합니다.
     </div>
   </section>
 
-  <!-- ===================== 2. LAYER OVERVIEW ===================== -->
+  <!-- ===================== 2. CHANGELOG ===================== -->
   <section>
     <div class="sec-head">
       <span class="num">2</span>
+      <h2>이번 업데이트 변경 사항</h2>
+      <span class="desc">v1 → v2</span>
+    </div>
+    <div class="changes">
+      <div class="change">
+        <div class="cm-tag tag-fixed">해결</div>
+        <div>
+          <div class="cm-file">Shared/Contracts/ApiRequestModels.cs:33</div>
+          <div class="cm-desc"><code>public bool AutoStart { get; set; } = True;</code> → <b><code>= true;</code></b> — 빌드를 차단하던 C# 문법 오류 해결. (완성도 82% → <b>100%</b>)</div>
+        </div>
+      </div>
+      <div class="change">
+        <div class="cm-tag tag-partial">부분 개선</div>
+        <div>
+          <div class="cm-file">Application/ProcessLogic.cs:27</div>
+          <div class="cm-desc">콜백이 <code>string.Empty</code> 반환 → <b><code>{"code":200,"msg":"success"}</code> 스펙 성공 응답</b>을 기본값으로 반환. 단, 공정 시나리오 본문은 여전히 TODO. (25% → <b>40%</b>)</div>
+        </div>
+      </div>
+      <div class="change">
+        <div class="cm-tag tag-fixed">해결</div>
+        <div>
+          <div class="cm-file">Communication/Adapters/Plc/OPCUAAdapter.cs:151</div>
+          <div class="cm-desc"><code>GetEndpointUrl</code>가 <code>$"{""}:{""}"</code>(플레이스홀더) → <b><code>$"{opcuaServerIPAddress}:{opcuaServerPort}"</code></b> 실제 주소 조합으로 수정. (72% → <b>80%</b>)</div>
+        </div>
+      </div>
+      <div class="change">
+        <div class="cm-tag tag-doc">문서화</div>
+        <div>
+          <div class="cm-file">MQTTAdapter.cs:147 · OPCUAClient.cs:144 · MQTTClient.cs:17</div>
+          <div class="cm-desc">빈 블록/하드코딩 상수에 <b>TODO·설계 의도 주석</b> 추가(동작 변화 없음). MQTT 어댑터는 "순수 중계, 파싱은 상위 계층"으로 역할 명확화.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 3. LAYER OVERVIEW ===================== -->
+  <section>
+    <div class="sec-head">
+      <span class="num">3</span>
       <h2>계층별 구성 개요</h2>
       <span class="desc">헥사고날(포트&amp;어댑터) 구조</span>
     </div>
     <div class="table-card">
       <table>
-        <thead>
-          <tr><th>계층</th><th>역할</th><th>파일</th><th>상태</th></tr>
-        </thead>
+        <thead><tr><th>계층</th><th>역할</th><th>파일</th><th>상태</th></tr></thead>
         <tbody>
           <tr>
             <td><span class="badge b-info">Application</span></td>
@@ -347,7 +393,7 @@
             <td><span class="badge b-info">Shared / Contracts</span></td>
             <td>API 모델·상수·엔드포인트 정의</td>
             <td><code>ApiEnums.cs</code>, <code>ApiRequestModels.cs</code>, <code>ApiResponseModels.cs</code>, <code>Endpoints.cs</code></td>
-            <td><span class="badge b-warn">거의 완성 (모델 1건 컴파일 오류)</span></td>
+            <td><span class="badge b-good">완성 (문법 오류 해결)</span></td>
           </tr>
           <tr>
             <td><span class="badge b-info">Data / Config</span></td>
@@ -360,27 +406,25 @@
     </div>
   </section>
 
-  <!-- ===================== 3. FILE SCORECARD ===================== -->
+  <!-- ===================== 4. SCORECARD ===================== -->
   <section>
     <div class="sec-head">
-      <span class="num">3</span>
+      <span class="num">4</span>
       <h2>파일별 완성도 점수표</h2>
-      <span class="desc">높은 순 정렬 아님 · 계층 순서</span>
+      <span class="desc">직전 대비 증감 포함</span>
     </div>
     <div class="table-card">
       <table>
         <thead>
-          <tr>
-            <th>파일</th><th>LOC</th><th>완성도</th><th>등급</th><th>한 줄 평가</th>
-          </tr>
+          <tr><th>파일</th><th>LOC</th><th>완성도</th><th>등급</th><th>한 줄 평가</th></tr>
         </thead>
         <tbody>
           <tr>
             <td class="path"><code>Application/ProcessLogic.cs</code><span class="layer">Application · 핵심 로직</span></td>
             <td>30</td>
-            <td><div class="score-mini"><div class="bar"><i class="fill-bad" style="width:25%"></i></div><b>25%</b></div></td>
-            <td><span class="badge b-bad">스켈레톤</span></td>
-            <td>상태 매핑만 구현, 콜백 본문은 TODO</td>
+            <td><div class="score-mini"><div class="bar"><i class="fill-bad" style="width:40%"></i></div><b>40%</b></div></td>
+            <td><span class="badge b-warn">스켈레톤+</span></td>
+            <td>성공 응답 폴백 추가, 시나리오는 TODO</td>
           </tr>
           <tr>
             <td class="path"><code>Application/Ports/IOT/IMQTTPort.cs</code><span class="layer">Application · 포트</span></td>
@@ -398,29 +442,29 @@
           </tr>
           <tr>
             <td class="path"><code>Communication/Adapters/IOT/MQTTAdapter.cs</code><span class="layer">Communication · 어댑터</span></td>
-            <td>167</td>
-            <td><div class="score-mini"><div class="bar"><i class="fill-good" style="width:85%"></i></div><b>85%</b></div></td>
+            <td>168</td>
+            <td><div class="score-mini"><div class="bar"><i class="fill-good" style="width:88%"></i></div><b>88%</b></div></td>
             <td><span class="badge b-good">대부분 완성</span></td>
-            <td>이벤트 배선 완료, 수신 핸들러 본문 공란</td>
+            <td>이벤트 배선 완료, 수신은 설계상 위임</td>
           </tr>
           <tr>
             <td class="path"><code>Communication/Adapters/Plc/OPCUAAdapter.cs</code><span class="layer">Communication · 어댑터</span></td>
-            <td>280</td>
-            <td><div class="score-mini"><div class="bar"><i class="fill-warn" style="width:72%"></i></div><b>72%</b></div></td>
+            <td>281</td>
+            <td><div class="score-mini"><div class="bar"><i class="fill-warn" style="width:80%"></i></div><b>80%</b></div></td>
             <td><span class="badge b-warn">확장 스캐폴딩</span></td>
-            <td>신호 매핑 완료, EndPoint/분기 일부 미완</td>
+            <td>EndPoint 수정 완료, 다중라인 확장 위임</td>
           </tr>
           <tr>
             <td class="path"><code>Communication/Infrastructure/IOT/MQTTClient.cs</code><span class="layer">Communication · 인프라</span></td>
-            <td>232</td>
-            <td><div class="score-mini"><div class="bar"><i class="fill-good" style="width:92%"></i></div><b>92%</b></div></td>
+            <td>235</td>
+            <td><div class="score-mini"><div class="bar"><i class="fill-good" style="width:93%"></i></div><b>93%</b></div></td>
             <td><span class="badge b-good">완성도 높음</span></td>
             <td>구독/발행/재구독 로직 충실</td>
           </tr>
           <tr>
             <td class="path"><code>Communication/Infrastructure/Plc/OPCUAClient.cs</code><span class="layer">Communication · 인프라</span></td>
-            <td>411</td>
-            <td><div class="score-mini"><div class="bar"><i class="fill-warn" style="width:78%"></i></div><b>78%</b></div></td>
+            <td>413</td>
+            <td><div class="score-mini"><div class="bar"><i class="fill-warn" style="width:80%"></i></div><b>80%</b></div></td>
             <td><span class="badge b-warn">핵심 완성/확장 미완</span></td>
             <td>연결·쓰기예약 Task 완성, 하트비트 미연결</td>
           </tr>
@@ -434,9 +478,9 @@
           <tr>
             <td class="path"><code>Shared/Contracts/ApiRequestModels.cs</code><span class="layer">Shared · 모델</span></td>
             <td>103</td>
-            <td><div class="score-mini"><div class="bar"><i class="fill-warn" style="width:82%"></i></div><b>82%</b></div></td>
-            <td><span class="badge b-bad">컴파일 오류</span></td>
-            <td><code>= True;</code> 문법 오류 1건</td>
+            <td><div class="score-mini"><div class="bar"><i class="fill-good" style="width:100%"></i></div><b>100%</b></div></td>
+            <td><span class="badge b-good">완성 (수정)</span></td>
+            <td><code>true</code> 수정으로 컴파일 오류 해결</td>
           </tr>
           <tr>
             <td class="path"><code>Shared/Contracts/ApiResponseModels.cs</code><span class="layer">Shared · 모델</span></td>
@@ -476,136 +520,104 @@
     </div>
   </section>
 
-  <!-- ===================== 4. FILE DETAILS ===================== -->
+  <!-- ===================== 5. FILE DETAILS ===================== -->
   <section>
     <div class="sec-head">
-      <span class="num">4</span>
+      <span class="num">5</span>
       <h2>파일별 상세 분석</h2>
       <span class="desc">구현 완료 항목 vs. 구현 갭</span>
     </div>
 
     <!-- ProcessLogic -->
-    <div class="file-card bad">
+    <div class="file-card warn">
       <div class="fc-head">
         <div class="fc-title">
           <div class="fn">ProcessLogic.cs</div>
           <div class="fp">Application/ProcessLogic.cs · 30 LOC</div>
         </div>
-        <div class="fc-score"><div class="ring bad">25%</div><span class="badge b-bad">스켈레톤</span></div>
+        <div class="fc-score"><div class="ring warn">40%</div><span class="badge b-warn">스켈레톤+</span></div>
       </div>
-      <div class="fc-meta">
-        <span class="chip">공정 시나리오 두뇌</span><span class="chip">수작업 구현 영역 명시</span>
-      </div>
+      <div class="fc-meta"><span class="chip">공정 시나리오 두뇌</span><span class="chip up">▲ 25→40 (응답 폴백 추가)</span></div>
       <div class="fc-body">
         <div class="fc-col ok">
           <h4>구현 완료</h4>
           <ul>
             <li><code>MapTaskState</code> 상태 문자열 매핑 (RUNNING/PAUSED/DONE)</li>
-            <li>콜백 진입점 <code>OnFeedbackTaskAsync</code> 시그니처</li>
+            <li>콜백 진입점 <code>OnFeedbackTaskAsync</code></li>
+            <li><b>신규:</b> 스펙 성공 응답 <code>{"code":200,"msg":"success"}</code> 기본 반환</li>
           </ul>
         </div>
         <div class="fc-col gap">
           <h4>구현 갭</h4>
           <ul>
-            <li>콜백 본문이 <code>TODO</code> + 빈 문자열 반환</li>
             <li>실제 공정 시나리오(MOVE/ROTATE/DOCK 수행 흐름) 전무</li>
-            <li>응답 포맷(code=200/msg) 구성 미구현</li>
+            <li>요청(request) 필드 기반 분기·검증 없음 (고정 문자열 반환)</li>
+            <li>맵핑은 영문 상태 기준(상대 코드는 숫자 "1/2/3") — 변환 경계 확인 필요</li>
           </ul>
         </div>
       </div>
-      <div class="fc-note"><b>주의:</b> 미들웨어의 핵심 비즈니스 로직 파일임에도 실질 내용이 비어 있어, 시스템 기능 완성도에 가장 큰 영향을 주는 병목입니다.</div>
+      <div class="fc-note"><b>주의:</b> 이제 "형식상 응답"은 정상이지만, 모든 작업에 동일 성공 응답을 돌려주므로 실제 처리 결과와 무관합니다. 시스템 기능 완성의 최대 병목.</div>
     </div>
 
     <!-- IMQTTPort -->
     <div class="file-card good">
       <div class="fc-head">
-        <div class="fc-title">
-          <div class="fn">IMQTTPort.cs</div>
-          <div class="fp">Application/Ports/IOT/IMQTTPort.cs · 43 LOC</div>
-        </div>
+        <div class="fc-title"><div class="fn">IMQTTPort.cs</div><div class="fp">Application/Ports/IOT/IMQTTPort.cs · 43 LOC</div></div>
         <div class="fc-score"><div class="ring good">100%</div><span class="badge b-good">완성</span></div>
       </div>
       <div class="fc-meta"><span class="chip">포트 인터페이스</span><span class="chip">6 Events · 5 Methods</span></div>
       <div class="fc-body">
-        <div class="fc-col ok">
-          <h4>구현 완료</h4>
-          <ul>
-            <li>연결/해제/거부/발행/수신/에러 이벤트 정의</li>
-            <li>Connect / Disconnect / Subscribe(QoS) / Publish / Stop 계약</li>
-          </ul>
-        </div>
-        <div class="fc-col gap">
-          <h4>구현 갭</h4>
-          <ul><li>없음 (인터페이스 계약 자체는 완결)</li></ul>
-        </div>
+        <div class="fc-col ok"><h4>구현 완료</h4><ul><li>연결/해제/거부/발행/수신/에러 이벤트</li><li>Connect/Disconnect/Subscribe(QoS)/Publish/Stop 계약</li></ul></div>
+        <div class="fc-col gap"><h4>구현 갭</h4><ul><li>없음 (인터페이스 계약 완결)</li></ul></div>
       </div>
     </div>
 
     <!-- IOpcuaPort -->
     <div class="file-card good">
       <div class="fc-head">
-        <div class="fc-title">
-          <div class="fn">IOpcuaPort.cs</div>
-          <div class="fp">Application/Ports/Plc/IOpcuaPort.cs · 42 LOC</div>
-        </div>
+        <div class="fc-title"><div class="fn">IOpcuaPort.cs</div><div class="fp">Application/Ports/Plc/IOpcuaPort.cs · 42 LOC</div></div>
         <div class="fc-score"><div class="ring good">100%</div><span class="badge b-good">완성</span></div>
       </div>
       <div class="fc-meta"><span class="chip">포트 인터페이스</span><span class="chip">7 Events · 3 Properties</span></div>
       <div class="fc-body">
-        <div class="fc-col ok">
-          <h4>구현 완료</h4>
-          <ul>
-            <li>OPCUA 연결/PLC상태/읽기·쓰기/거부/에러 이벤트</li>
-            <li>IP·Port·Node ID, EnqueueWrite, Connect/Disconnect/Stop 계약</li>
-          </ul>
-        </div>
-        <div class="fc-col gap">
-          <h4>구현 갭</h4>
-          <ul><li>없음 (인터페이스 계약 완결)</li></ul>
-        </div>
+        <div class="fc-col ok"><h4>구현 완료</h4><ul><li>OPCUA 연결/PLC상태/읽기·쓰기/거부/에러 이벤트</li><li>IP·Port·Node ID, EnqueueWrite, Connect/Disconnect/Stop 계약</li></ul></div>
+        <div class="fc-col gap"><h4>구현 갭</h4><ul><li>없음 (인터페이스 계약 완결)</li></ul></div>
       </div>
     </div>
 
     <!-- MQTTAdapter -->
     <div class="file-card good">
       <div class="fc-head">
-        <div class="fc-title">
-          <div class="fn">MQTTAdapter.cs</div>
-          <div class="fp">Communication/Adapters/IOT/MQTTAdapter.cs · 167 LOC</div>
-        </div>
-        <div class="fc-score"><div class="ring good">85%</div><span class="badge b-good">대부분 완성</span></div>
+        <div class="fc-title"><div class="fn">MQTTAdapter.cs</div><div class="fp">Communication/Adapters/IOT/MQTTAdapter.cs · 168 LOC</div></div>
+        <div class="fc-score"><div class="ring good">88%</div><span class="badge b-good">대부분 완성</span></div>
       </div>
-      <div class="fc-meta"><span class="chip">포트 구현체</span><span class="chip">이벤트 중계 위임</span></div>
+      <div class="fc-meta"><span class="chip">포트 구현체</span><span class="chip up">▲ 85→88 (역할 주석 명확화)</span></div>
       <div class="fc-body">
         <div class="fc-col ok">
           <h4>구현 완료</h4>
           <ul>
             <li>6종 이벤트 구독/해제 배선 (Initialize/Exclude)</li>
             <li>Connect/Disconnect/Subscribe/Publish → Client 위임</li>
-            <li>수신 핸들러의 예외 격리(try/finally) 구조</li>
+            <li>수신 핸들러 예외 격리(try/finally), "순수 중계" 역할 문서화</li>
           </ul>
         </div>
         <div class="fc-col gap">
           <h4>구현 갭</h4>
           <ul>
-            <li><code>MQTTClient_MQTTMessageReceived</code> 내부 <code>// 로직 추가</code> 공란</li>
-            <li>수신 메시지 가공/라우팅 로직 부재</li>
+            <li>수신 본문은 의도적으로 공란 → payload 파싱은 상위 계층 책임</li>
+            <li>상위(ProcessLogic)에서 실제 파싱 로직이 아직 없음</li>
           </ul>
         </div>
       </div>
-      <div class="fc-note"><b>관찰:</b> 어댑터는 "순수 중계" 역할로 설계되어 있어, 실제 메시지 처리 로직을 어디에 둘지(어댑터 vs. 상위 계층) 결정이 필요합니다.</div>
     </div>
 
     <!-- OPCUAAdapter -->
     <div class="file-card warn">
       <div class="fc-head">
-        <div class="fc-title">
-          <div class="fn">OPCUAAdapter.cs</div>
-          <div class="fp">Communication/Adapters/Plc/OPCUAAdapter.cs · 280 LOC</div>
-        </div>
-        <div class="fc-score"><div class="ring warn">72%</div><span class="badge b-warn">확장 스캐폴딩</span></div>
+        <div class="fc-title"><div class="fn">OPCUAAdapter.cs</div><div class="fp">Communication/Adapters/Plc/OPCUAAdapter.cs · 281 LOC</div></div>
+        <div class="fc-score"><div class="ring warn">80%</div><span class="badge b-warn">확장 스캐폴딩</span></div>
       </div>
-      <div class="fc-meta"><span class="chip">포트 구현체</span><span class="chip">다중 PLC 확장 가이드 주석</span></div>
+      <div class="fc-meta"><span class="chip">포트 구현체</span><span class="chip up">▲ 72→80 (EndPoint 수정)</span></div>
       <div class="fc-body">
         <div class="fc-col ok">
           <h4>구현 완료</h4>
@@ -613,14 +625,14 @@
             <li>7종 이벤트 배선, ParseBool 파싱</li>
             <li>EnqueueWrite (lock + 저장)</li>
             <li>읽기 이벤트 → 시그널1/2 변경 감지 및 저장</li>
+            <li><b>신규:</b> <code>GetEndpointUrl</code>가 실제 <code>IP:Port</code> 조합 반환</li>
           </ul>
         </div>
         <div class="fc-col gap">
           <h4>구현 갭</h4>
           <ul>
-            <li><code>GetEndpointUrl</code> 반환값이 <code>":"</code> (플레이스홀더)</li>
-            <li><code>PLCConnectionChange</code>의 <code>if(e=="Line"){}</code> 빈 블록</li>
             <li>다중 라인/포트 확장은 "수정" 주석으로 수작업 위임</li>
+            <li><code>PLCConnectionChange</code>의 라인별 처리는 TODO</li>
           </ul>
         </div>
       </div>
@@ -629,28 +641,25 @@
     <!-- MQTTClient -->
     <div class="file-card good">
       <div class="fc-head">
-        <div class="fc-title">
-          <div class="fn">MQTTClient.cs</div>
-          <div class="fp">Communication/Infrastructure/IOT/MQTTClient.cs · 232 LOC</div>
-        </div>
-        <div class="fc-score"><div class="ring good">92%</div><span class="badge b-good">완성도 높음</span></div>
+        <div class="fc-title"><div class="fn">MQTTClient.cs</div><div class="fp">Communication/Infrastructure/IOT/MQTTClient.cs · 235 LOC</div></div>
+        <div class="fc-score"><div class="ring good">93%</div><span class="badge b-good">완성도 높음</span></div>
       </div>
-      <div class="fc-meta"><span class="chip">인프라 클라이언트</span><span class="chip">토픽 구독 상태 관리</span></div>
+      <div class="fc-meta"><span class="chip">인프라 클라이언트</span><span class="chip up">▲ 92→93 (주석/설계 명확화)</span></div>
       <div class="fc-body">
         <div class="fc-col ok">
           <h4>구현 완료</h4>
           <ul>
-            <li>구독 상태 사전관리(topicSubscriptions) + QoS 검증</li>
+            <li>구독 상태 사전관리 + QoS 검증</li>
             <li>재연결 시 등록 토픽 자동 재구독</li>
             <li>Unsubscribe, Publish, 이벤트 전파 완비</li>
-            <li>연결/거부 시 <code>IsMQTTBrokerConnected</code> 상태 동기화</li>
+            <li>연결/거부 시 <code>IsMQTTBrokerConnected</code> 동기화</li>
           </ul>
         </div>
         <div class="fc-col gap">
           <h4>구현 갭 · 리스크</h4>
           <ul>
-            <li>ClientId/기본 토픽 하드코딩 (<code>SampleHMI</code>, <code>samplebot/example/signal</code>)</li>
-            <li><code>Task.Factory.StartNew(async …)</code> fire-and-forget 패턴</li>
+            <li>ClientId/기본 토픽 하드코딩 (주석으로 스펙 출처 명시)</li>
+            <li><code>Task.Factory.StartNew(async …)</code> fire-and-forget</li>
           </ul>
         </div>
       </div>
@@ -659,103 +668,79 @@
     <!-- OPCUAClient -->
     <div class="file-card warn">
       <div class="fc-head">
-        <div class="fc-title">
-          <div class="fn">OPCUAClient.cs</div>
-          <div class="fp">Communication/Infrastructure/Plc/OPCUAClient.cs · 411 LOC</div>
-        </div>
-        <div class="fc-score"><div class="ring warn">78%</div><span class="badge b-warn">핵심 완성/확장 미완</span></div>
+        <div class="fc-title"><div class="fn">OPCUAClient.cs</div><div class="fp">Communication/Infrastructure/Plc/OPCUAClient.cs · 413 LOC</div></div>
+        <div class="fc-score"><div class="ring warn">80%</div><span class="badge b-warn">핵심 완성/확장 미완</span></div>
       </div>
-      <div class="fc-meta"><span class="chip">인프라 클라이언트</span><span class="chip">연결감시 Task·쓰기예약 Task</span><span class="chip">하트비트</span></div>
+      <div class="fc-meta"><span class="chip">연결감시 Task</span><span class="chip">쓰기예약 Task</span><span class="chip up">▲ 78→80 (TODO 명확화)</span></div>
       <div class="fc-body">
         <div class="fc-col ok">
           <h4>구현 완료</h4>
           <ul>
-            <li>연결 성공 시 PLC 연결감시 Task + 쓰기예약 처리 Task 가동</li>
+            <li>연결 성공 시 PLC 연결감시 + 쓰기예약 Task 가동</li>
             <li>쓰기 큐 ↔ 임시 리스트 동기화 로직</li>
             <li>ReadValue/WriteValue 노드 라우팅, 쓰기 완료 확인</li>
-            <li>Params 변환(ParseBoolValue), 연결해제/거부 상태 초기화</li>
+            <li>Params 변환, 연결해제/거부 상태 초기화</li>
           </ul>
         </div>
         <div class="fc-col gap">
           <h4>구현 갭</h4>
           <ul>
-            <li><code>IsPLCHeartbeatAlive</code> 정의만 됨, 실제 연결조건에 미적용</li>
-            <li>다중 라인(<code>lineOPCUAClient</code>) 일반화는 "수정" 주석 위임</li>
-            <li>하트비트 상태필드 주석 처리(비활성)</li>
+            <li><code>IsPLCHeartbeatAlive</code> 정의만 됨, 연결조건 미적용(dead code)</li>
+            <li>하트비트 상태필드 초기화 라인 주석 처리(비활성)</li>
+            <li>다중 라인 일반화는 "수정" 주석 위임</li>
           </ul>
         </div>
       </div>
-      <div class="fc-note"><b>특이점:</b> 코드 전반에 "수정" 표기 블록이 다수 존재 — 이는 의도된 확장 지점(스캐폴딩)이며, 요구 신호 수/라인 수에 맞춰 수작업 확장을 전제로 한 구조입니다.</div>
+      <div class="fc-note"><b>특이점:</b> "수정" 표기 블록은 의도된 확장 지점(스캐폴딩)입니다. 요구 신호/라인 수에 맞춘 수작업 확장을 전제로 합니다.</div>
     </div>
 
     <!-- ApiEnums -->
     <div class="file-card good">
       <div class="fc-head">
-        <div class="fc-title">
-          <div class="fn">ApiEnums.cs</div>
-          <div class="fp">Shared/Contracts/ApiEnums.cs · 33 LOC</div>
-        </div>
+        <div class="fc-title"><div class="fn">ApiEnums.cs</div><div class="fp">Shared/Contracts/ApiEnums.cs · 33 LOC</div></div>
         <div class="fc-score"><div class="ring good">100%</div><span class="badge b-good">완성</span></div>
       </div>
       <div class="fc-meta"><span class="chip">상수 정의</span></div>
       <div class="fc-body">
-        <div class="fc-col ok">
-          <h4>구현 완료</h4>
-          <ul>
-            <li>MissionType(MOVE/ROTATE/DOCK)</li>
-            <li>TaskState(1/2/3/-1), FeedbackType(success/fail)</li>
-          </ul>
-        </div>
+        <div class="fc-col ok"><h4>구현 완료</h4><ul><li>MissionType(MOVE/ROTATE/DOCK)</li><li>TaskState(1/2/3/-1), FeedbackType(success/fail)</li></ul></div>
         <div class="fc-col gap"><h4>구현 갭</h4><ul><li>없음</li></ul></div>
       </div>
     </div>
 
     <!-- ApiRequestModels -->
-    <div class="file-card bad">
+    <div class="file-card good">
       <div class="fc-head">
-        <div class="fc-title">
-          <div class="fn">ApiRequestModels.cs</div>
-          <div class="fp">Shared/Contracts/ApiRequestModels.cs · 103 LOC</div>
-        </div>
-        <div class="fc-score"><div class="ring bad">82%</div><span class="badge b-bad">컴파일 오류</span></div>
+        <div class="fc-title"><div class="fn">ApiRequestModels.cs</div><div class="fp">Shared/Contracts/ApiRequestModels.cs · 103 LOC</div></div>
+        <div class="fc-score"><div class="ring good">100%</div><span class="badge b-good">완성 (수정)</span></div>
       </div>
-      <div class="fc-meta"><span class="chip">요청 모델</span><span class="chip">Newtonsoft.Json</span><span class="chip">중첩 모델 포함</span></div>
+      <div class="fc-meta"><span class="chip">요청 모델</span><span class="chip">Newtonsoft.Json</span><span class="chip up">▲ 82→100 (문법 오류 해결)</span></div>
       <div class="fc-body">
         <div class="fc-col ok">
           <h4>구현 완료</h4>
           <ul>
             <li>CreateTaskRequestBody 전체 필드 + JSON 매핑</li>
             <li>TaskOption / TaskItem 중첩 모델, FeedbackRequest</li>
+            <li><b>신규:</b> <code>AutoStart = true;</code> — 컴파일 정상화</li>
           </ul>
         </div>
         <div class="fc-col gap">
-          <h4>구현 갭 · 결함</h4>
+          <h4>남은 참고사항</h4>
           <ul>
-            <li><b>컴파일 오류</b>: <code>AutoStart = True;</code> → C#은 <code>true</code> (소문자)</li>
-            <li>기본값 <code>MissionType.MOVE.ToString()</code> 는 동작하나 불필요한 ToString</li>
+            <li><code>MissionType.MOVE.ToString()</code> — 동작하나 불필요한 ToString (경미)</li>
           </ul>
         </div>
       </div>
-      <div class="fc-note"><b>즉시 수정 필요:</b> 33번째 줄 <code>= True;</code> 는 빌드 자체를 막는 하드 에러입니다.</div>
     </div>
 
     <!-- ApiResponseModels -->
     <div class="file-card good">
       <div class="fc-head">
-        <div class="fc-title">
-          <div class="fn">ApiResponseModels.cs</div>
-          <div class="fp">Shared/Contracts/ApiResponseModels.cs · 38 LOC</div>
-        </div>
+        <div class="fc-title"><div class="fn">ApiResponseModels.cs</div><div class="fp">Shared/Contracts/ApiResponseModels.cs · 38 LOC</div></div>
         <div class="fc-score"><div class="ring good">100%</div><span class="badge b-good">완성</span></div>
       </div>
       <div class="fc-meta"><span class="chip">응답 모델</span></div>
       <div class="fc-body">
-        <div class="fc-col ok">
-          <h4>구현 완료</h4>
-          <ul>
-            <li>AcsResponse(Code/Msg), TaskInfo, TaskInfoList</li>
-          </ul>
-        </div>
+        <div class="fc-col ok"><h4>구현 완료</h4><ul><li>AcsResponse(Code/Msg), TaskInfo, TaskInfoList</li></ul></div>
         <div class="fc-col gap"><h4>구현 갭</h4><ul><li>없음</li></ul></div>
       </div>
     </div>
@@ -763,20 +748,12 @@
     <!-- Endpoints -->
     <div class="file-card good">
       <div class="fc-head">
-        <div class="fc-title">
-          <div class="fn">Endpoints.cs</div>
-          <div class="fp">Shared/Contracts/Endpoints.cs · 18 LOC</div>
-        </div>
+        <div class="fc-title"><div class="fn">Endpoints.cs</div><div class="fp">Shared/Contracts/Endpoints.cs · 18 LOC</div></div>
         <div class="fc-score"><div class="ring good">100%</div><span class="badge b-good">완성</span></div>
       </div>
       <div class="fc-meta"><span class="chip">엔드포인트 상수</span></div>
       <div class="fc-body">
-        <div class="fc-col ok">
-          <h4>구현 완료</h4>
-          <ul>
-            <li>Task 생성/목록/취소, WS TaskPush, Feedback 콜백 경로</li>
-          </ul>
-        </div>
+        <div class="fc-col ok"><h4>구현 완료</h4><ul><li>Task 생성/목록/취소, WS TaskPush, Feedback 콜백 경로</li></ul></div>
         <div class="fc-col gap"><h4>구현 갭</h4><ul><li>없음 (문자열 상수만 정의)</li></ul></div>
       </div>
     </div>
@@ -784,68 +761,44 @@
     <!-- schema.sql -->
     <div class="file-card good">
       <div class="fc-head">
-        <div class="fc-title">
-          <div class="fn">schema.sql</div>
-          <div class="fp">Database/schema.sql · 9 LOC</div>
-        </div>
+        <div class="fc-title"><div class="fn">schema.sql</div><div class="fp">Database/schema.sql · 9 LOC</div></div>
         <div class="fc-score"><div class="ring good">90%</div><span class="badge b-good">기본 완성</span></div>
       </div>
       <div class="fc-meta"><span class="chip">SQLite</span><span class="chip">단일 테이블</span></div>
       <div class="fc-body">
-        <div class="fc-col ok">
-          <h4>구현 완료</h4>
-          <ul><li><code>task_logs</code> 테이블(id/task_id/state/created_at)</li></ul>
-        </div>
-        <div class="fc-col gap">
-          <h4>구현 갭</h4>
-          <ul>
-            <li>인덱스(PK 외), 마이그레이션, 저장소 접근 코드 미포함</li>
-            <li>DB 스키마를 실제로 사용하는 리포지토리 계층 부재</li>
-          </ul>
-        </div>
+        <div class="fc-col ok"><h4>구현 완료</h4><ul><li><code>task_logs</code> 테이블(id/task_id/state/created_at)</li></ul></div>
+        <div class="fc-col gap"><h4>구현 갭</h4><ul><li>인덱스·마이그레이션·저장소 접근 코드 미포함</li><li>DB를 실제로 사용하는 리포지토리 계층 부재</li></ul></div>
       </div>
     </div>
 
     <!-- Network.Json -->
     <div class="file-card good">
       <div class="fc-head">
-        <div class="fc-title">
-          <div class="fn">Network.Json</div>
-          <div class="fp">Desktop/Files/Network.Json · 13 LOC</div>
-        </div>
+        <div class="fc-title"><div class="fn">Network.Json</div><div class="fp">Desktop/Files/Network.Json · 13 LOC</div></div>
         <div class="fc-score"><div class="ring good">95%</div><span class="badge b-good">구조 완성</span></div>
       </div>
       <div class="fc-meta"><span class="chip">네트워크 설정</span></div>
       <div class="fc-body">
-        <div class="fc-col ok">
-          <h4>구현 완료</h4>
-          <ul><li>OPCUA/Modbus/AMR/Enterprise/Monitoring 포트·IP 키 구조</li></ul>
-        </div>
-        <div class="fc-col gap">
-          <h4>구현 갭</h4>
-          <ul>
-            <li>다수 포트값 0(미설정), 일부 IP 공란</li>
-            <li>이 파일을 읽어들이는 설정 로더가 코드에 없음</li>
-          </ul>
-        </div>
+        <div class="fc-col ok"><h4>구현 완료</h4><ul><li>OPCUA/Modbus/AMR/Enterprise/Monitoring 포트·IP 키 구조</li></ul></div>
+        <div class="fc-col gap"><h4>구현 갭</h4><ul><li>다수 포트값 0(미설정), 일부 IP 공란</li><li>이 파일을 읽어들이는 설정 로더 코드 없음</li></ul></div>
       </div>
     </div>
   </section>
 
-  <!-- ===================== 5. ISSUES ===================== -->
+  <!-- ===================== 6. ISSUES ===================== -->
   <section>
     <div class="sec-head">
-      <span class="num">5</span>
-      <h2>주요 결함 및 리스크</h2>
-      <span class="desc">심각도 순</span>
+      <span class="num">6</span>
+      <h2>결함 및 리스크 (현재 상태)</h2>
+      <span class="desc">해결됨 포함 · 심각도 순</span>
     </div>
 
-    <div class="issue">
-      <div class="sev sev-critical">치명</div>
+    <div class="issue resolved">
+      <div class="sev sev-done">해결됨</div>
       <div>
-        <div class="it-title">C# 문법 오류 — 빌드 차단</div>
+        <div class="it-title">C# 문법 오류 (v1 치명) <span class="badge b-good">해결</span></div>
         <div class="it-loc">Shared/Contracts/ApiRequestModels.cs:33</div>
-        <div class="it-desc"><code>public bool AutoStart { get; set; } = True;</code> — C# 키워드는 <code>true</code>(소문자)여야 합니다. 현재 상태로는 프로젝트 컴파일이 실패합니다.</div>
+        <div class="it-desc"><code>= True;</code> → <code>= true;</code> 로 수정되어 컴파일 차단 요인이 제거되었습니다.</div>
       </div>
     </div>
 
@@ -854,7 +807,7 @@
       <div>
         <div class="it-title">프로그램 진입점/호스트 부재 — 실행 불가</div>
         <div class="it-loc">폴더 전체 (Program.cs / .csproj / Startup 없음)</div>
-        <div class="it-desc">DI 컨테이너 배선, HTTP/WebSocket 서버, 콜백 엔드포인트 호스팅, 오케스트레이터(주석에서 언급만 됨)가 존재하지 않아 미들웨어 프로세스로 구동할 수 없습니다.</div>
+        <div class="it-desc">DI 배선, HTTP/WebSocket 서버, 콜백 엔드포인트 호스팅, 오케스트레이터(주석에서 언급만 됨)가 없어 미들웨어 프로세스로 구동할 수 없습니다. 시스템 실행 가능성을 떨어뜨리는 최대 요인.</div>
       </div>
     </div>
 
@@ -863,7 +816,7 @@
       <div>
         <div class="it-title">핵심 공정 시나리오 미구현</div>
         <div class="it-loc">Application/ProcessLogic.cs:22-28</div>
-        <div class="it-desc"><code>OnFeedbackTaskAsync</code>가 빈 문자열을 반환하고 TODO만 남아 있습니다. 미들웨어의 실질 동작(작업 수행 흐름)이 정의되지 않았습니다.</div>
+        <div class="it-desc">형식상 성공 응답은 반환하지만, 작업 종류/결과에 따른 실제 분기·처리 흐름이 없어 모든 요청에 동일 응답을 반환합니다.</div>
       </div>
     </div>
 
@@ -872,16 +825,7 @@
       <div>
         <div class="it-title">누락된 참조 타입 다수 — 단독 컴파일 불가</div>
         <div class="it-loc">MiddlewareData / MiddlewareDataStore / LineData / OpcuaPLCData / Core.Network.*</div>
-        <div class="it-desc">어댑터·클라이언트가 참조하는 데이터 저장소/이벤트 인자/외부 Core.Network 타입이 폴더 내에 정의되어 있지 않습니다. 솔루션 내 다른 프로젝트에 있다면 의존성 문서화가, 없다면 구현이 필요합니다.</div>
-      </div>
-    </div>
-
-    <div class="issue">
-      <div class="sev sev-high">높음</div>
-      <div>
-        <div class="it-title">플레이스홀더/빈 구현 잔존</div>
-        <div class="it-loc">OPCUAAdapter.cs:151, 193 / MQTTAdapter.cs:147</div>
-        <div class="it-desc"><code>GetEndpointUrl</code>가 <code>":"</code> 반환, <code>if(e=="Line"){}</code> 빈 블록, MQTT 수신 핸들러 <code>// 로직 추가</code> 공란. 의도된 스캐폴딩이나 실제 동작엔 미완입니다.</div>
+        <div class="it-desc">어댑터·클라이언트가 참조하는 데이터 저장소/이벤트 인자/외부 Core.Network 타입이 폴더 내에 없습니다. 솔루션 내 다른 프로젝트에 있다면 의존성 문서화가, 없다면 구현이 필요합니다.</div>
       </div>
     </div>
 
@@ -889,8 +833,8 @@
       <div class="sev sev-med">중간</div>
       <div>
         <div class="it-title">하트비트 감시 미연결 (dead code)</div>
-        <div class="it-loc">OPCUAClient.cs:145-163, 252-253</div>
-        <div class="it-desc"><code>IsPLCHeartbeatAlive</code>가 구현되어 있으나 연결 상태 판정에 사용되지 않고, 하트비트 초기화 라인은 주석 처리되어 있습니다. PLC 생존 감시가 실제로 동작하지 않습니다.</div>
+        <div class="it-loc">OPCUAClient.cs:147-165, 254-255</div>
+        <div class="it-desc"><code>IsPLCHeartbeatAlive</code>가 구현되어 있으나 연결 판정에 사용되지 않고, 상태 초기화 라인은 주석 처리되어 있습니다. PLC 생존 감시가 실제로 동작하지 않습니다.</div>
       </div>
     </div>
 
@@ -898,8 +842,8 @@
       <div class="sev sev-med">중간</div>
       <div>
         <div class="it-title">하드코딩된 설정값</div>
-        <div class="it-loc">MQTTClient.cs:16-17</div>
-        <div class="it-desc"><code>DefaultClientId="SampleHMI"</code>, 기본 구독 토픽이 상수로 박혀 있습니다. Network.Json 설정 로더와 연동되지 않아 환경별 배포가 어렵습니다.</div>
+        <div class="it-loc">MQTTClient.cs:19-20</div>
+        <div class="it-desc">스펙 출처 주석은 추가되었으나 ClientId/기본 토픽이 여전히 상수로 고정되어 Network.Json 설정 로더와 연동되지 않습니다.</div>
       </div>
     </div>
 
@@ -907,8 +851,8 @@
       <div class="sev sev-med">중간</div>
       <div>
         <div class="it-title">fire-and-forget 비동기 패턴</div>
-        <div class="it-loc">MQTTClient.cs:103,166 / OPCUAClient.cs:256,305</div>
-        <div class="it-desc"><code>Task.Factory.StartNew(async …)</code> 및 무한 while Task가 종료/예외 추적 없이 동작합니다. 종료 시 정리(CancellationToken)와 관측 가능성이 부족합니다.</div>
+        <div class="it-loc">MQTTClient.cs:106,169 / OPCUAClient.cs:258,307</div>
+        <div class="it-desc"><code>Task.Factory.StartNew(async …)</code> 및 무한 while Task가 취소 토큰/예외 관측 없이 동작합니다. 종료 시 정리와 관측 가능성이 부족합니다.</div>
       </div>
     </div>
 
@@ -922,10 +866,10 @@
     </div>
   </section>
 
-  <!-- ===================== 6. MISSING DEPS ===================== -->
+  <!-- ===================== 7. MISSING DEPS ===================== -->
   <section>
     <div class="sec-head">
-      <span class="num">6</span>
+      <span class="num">7</span>
       <h2>참조되지만 폴더 내에 없는 의존성</h2>
       <span class="desc">컴파일/실행 선행 조건</span>
     </div>
@@ -945,33 +889,29 @@
     </div>
   </section>
 
-  <!-- ===================== 7. ROADMAP ===================== -->
+  <!-- ===================== 8. ROADMAP ===================== -->
   <section>
     <div class="sec-head">
-      <span class="num">7</span>
+      <span class="num">8</span>
       <h2>권장 조치 (우선순위)</h2>
-      <span class="desc">빌드 → 실행 → 기능 순</span>
+      <span class="desc">남은 작업 중심</span>
     </div>
     <div class="road">
       <div class="road-item p1">
-        <div class="ri-title"><span class="pr p1">P1</span>컴파일 오류 즉시 수정</div>
-        <p><code>ApiRequestModels.cs:33</code>의 <code>True</code> → <code>true</code>. 빌드를 막는 단일 하드 에러로, 모든 후속 작업의 전제.</p>
+        <div class="ri-title"><span class="pr p1">P1</span>누락 의존성 확보 및 프로젝트 구성</div>
+        <p>Core.Network / MiddlewareData(Store) / OpcuaPLCData의 출처를 확정하고 <code>.csproj</code>·솔루션·참조를 복원. 없으면 최소 구현/인터페이스 스텁 생성. (문법 오류는 이미 해결됨)</p>
       </div>
       <div class="road-item p1">
-        <div class="ri-title"><span class="pr p1">P1</span>누락 의존성 확보 및 프로젝트 구성</div>
-        <p>Core.Network / MiddlewareData(Store) / OpcuaPLCData의 출처를 확정하고 <code>.csproj</code>·솔루션·참조를 복원. 없으면 최소 구현 또는 인터페이스 스텁 생성.</p>
-      </div>
-      <div class="road-item p2">
-        <div class="ri-title"><span class="pr p2">P2</span>엔트리포인트·오케스트레이션 구현</div>
+        <div class="ri-title"><span class="pr p1">P1</span>엔트리포인트·오케스트레이션 구현</div>
         <p><code>Program.cs</code>(DI), Orchestrator(연결 수명주기 관리), HTTP/WebSocket 호스트, Feedback 콜백 엔드포인트를 추가하여 "실행 가능한 미들웨어"로 전환.</p>
       </div>
       <div class="road-item p2">
         <div class="ri-title"><span class="pr p2">P2</span>공정 시나리오(ProcessLogic) 채우기</div>
-        <p><code>OnFeedbackTaskAsync</code> 및 MOVE/ROTATE/DOCK 흐름, 응답 포맷(code=200/msg)을 구현. 미들웨어의 실질 기능 완성의 핵심.</p>
+        <p>요청 기반 분기와 MOVE/ROTATE/DOCK 흐름, 결과에 따른 응답(code/msg) 구성. 미들웨어 실질 기능 완성의 핵심.</p>
       </div>
-      <div class="road-item p3">
-        <div class="ri-title"><span class="pr p3">P3</span>플레이스홀더·미연결 로직 정리</div>
-        <p><code>GetEndpointUrl</code>, 빈 <code>if(e=="Line")</code>, MQTT 수신 핸들러, 하트비트 연결을 실제 로직으로 대체/연결.</p>
+      <div class="road-item p2">
+        <div class="ri-title"><span class="pr p2">P2</span>하트비트 연결 및 미완 분기 정리</div>
+        <p><code>IsPLCHeartbeatAlive</code>를 연결 판정에 실제 반영(주석 해제 포함), 라인별 PLC 연결 상태 처리 TODO 대체.</p>
       </div>
       <div class="road-item p3">
         <div class="ri-title"><span class="pr p3">P3</span>설정·DB·비동기 견고화</div>
@@ -981,7 +921,7 @@
   </section>
 
   <footer>
-    Middleware 코드 완성도 분석 보고서 · 2026-12-08 · 정적 소스 리뷰 기반(실행/빌드 미수행)<br/>
+    Middleware 코드 완성도 분석 보고서 v2 · 2026-12-08 · 정적 소스 리뷰 기반(실행/빌드 미수행)<br/>
     점수는 구현 완료도·결함 유무·계약 완결성을 종합한 정성적 추정치입니다.
   </footer>
 
