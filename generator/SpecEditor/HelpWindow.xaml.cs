@@ -17,16 +17,17 @@ namespace SpecEditor;
 /// </summary>
 public partial class HelpWindow : Window
 {
-    // 주제 목록 — 탭 순서와 매핑(TabIndex → TopicKey)은 MainWindow에서 전달
+    // 주제 목록 — MainWindow의 TabItem.Tag(주제 키)와 1:1 대응
     private readonly List<string> _topics =
     [
-        "start", "basic", "endpoints", "callbacks", "push",
+        "start", "overview", "basic", "endpoints", "callbacks", "push",
         "models", "enums", "timing", "troubleshoot", "cli",
     ];
 
     private readonly Dictionary<string, List<UIElement>> _content = new();
 
-    public HelpWindow(int tabIndex = -1)
+    /// <param name="topicKey">MainWindow TabItem의 Tag 값 ("basic", "endpoints" 등). null이면 '시작하기'</param>
+    public HelpWindow(string? topicKey = null)
     {
         InitializeComponent();
         BuildContent();
@@ -34,14 +35,14 @@ public partial class HelpWindow : Window
         foreach (var key in _topics)
             TopicList.Items.Add(TitleOf(key));
 
-        // 탭 인덱스 → 주제 매핑 (0=기본정보 ... 6=통신 파라미터)
-        var initial = tabIndex is >= 0 and <= 6 ? _topics[tabIndex + 1] : "start";
+        var initial = topicKey is not null && _topics.Contains(topicKey) ? topicKey : "start";
         TopicList.SelectedIndex = _topics.IndexOf(initial);
     }
 
     private static string TitleOf(string key) => key switch
     {
         "start"        => "🚀 시작하기 (전체 흐름)",
+        "overview"     => "🏠 개요 탭 (대시보드)",
         "basic"        => "📋 기본정보 탭",
         "endpoints"    => "→ Endpoints 탭",
         "callbacks"    => "← Callbacks 탭",
@@ -82,13 +83,35 @@ public partial class HelpWindow : Window
             Warn("실기 검증 전에는 '실기 검증 완료'를 체크하지 마세요. " +
                  "체크 전에는 생성기가 배포 금지 경고를 냅니다. (문서가 틀릴 수 있음 — MachineStatus LEN 사례)"),
             H("화면 구성"),
-            Bullet("상단 툴바: 열기 / 저장 / 검증 / 생성 / 도움말"),
-            Bullet("가운데 탭: 문서의 섹션별 편집 화면"),
+            Bullet("상단 툴바: 새로 만들기 / 열기 / 저장 / 검증 / 생성 / 도움말 + 검증 결과 칩"),
+            Bullet("개요 탭: 워크플로 6단계 진행 상황과 배포 게이트가 상시 표시됨"),
+            Bullet("가운데 탭: 문서의 섹션별 편집 화면 (각 탭 상단에 안내 문구)"),
             Bullet("하단 목록: 검증 결과와 생성 결과가 표시됨 (✗ 오류, ⚠ 경고, ✓ 완료)"),
+            Bullet("상태 표시줄: 파일 경로와 안내, 단축키 힌트"),
             H("저장 형식"),
             P("middleware-spec.json (camelCase). 편집하지 않은 섹션(binaryProtocol, " +
               "identifierMapping 등)은 원본 그대로 보존됩니다."),
-            P("키보드: F1 = 현재 탭의 도움말"),
+            P("키보드: F1 = 현재 탭의 도움말 · F5 = 검증 · Ctrl+S = 저장 · Ctrl+O = 열기"),
+        ];
+
+        _content["overview"] =
+        [
+            H("개요 탭 — 스펙 상태 대시보드"),
+            P("전체 작업 흐름을 왼쪽 '워크플로우 6단계'로 표시하고, 오른쪽에 배포 게이트와 " +
+              "스펙 구성 현황(엔드포인트/콜백/푸시/모델/열거형 개수)을 요약합니다. " +
+              "편집·검증·생성·저장 때마다 자동 갱신됩니다."),
+            H("워크플로 6단계"),
+            Bullet("① 문서 수령 — 기본정보 탭의 '근거 문서' 등록 여부"),
+            Bullet("② 스펙 작성 — 각 탭에 내용이 있는지 (엔드포인트/모델 등 개수)"),
+            Bullet("③ 검증 — [✔ 검증](F5) 실행 결과. 오류가 있으면 빨간 안내"),
+            Bullet("④ 코드 생성 — [⚙ 코드 생성...] 실행 이력과 파일 수"),
+            Bullet("⑤ 실측 대조 — tools/frame-check.mjs로 실장비 캡처(hex) 대조"),
+            Bullet("⑥ 배포 허용 — '실기 검증 완료' 체크 상태"),
+            H("배포 게이트 카드"),
+            Bullet("주황색 = 미검증 (실기 트래픽 검증 전 배포 금지), 초록색 = 검증 완료"),
+            Warn("검증 전 체크는 금지입니다. 문서는 틀릴 수 있습니다 — MachineStatus LEN 사례."),
+            H("스펙 구성 현황"),
+            Bullet("섹션별 개수 + 모델 프로퍼티 총합. 채널 카드는 MQTT/AMQP/OPC-UA/Modbus 활성 상태"),
         ];
 
         _content["basic"] =
