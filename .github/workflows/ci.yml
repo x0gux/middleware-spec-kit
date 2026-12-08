@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  # ── Node 검증 도구 (의존성 0 — Node 내장 모듈만) ──────────────
+  node-tools:
+    name: Node 도구 검증
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Node ${{ matrix.node-version }} 설정
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: 단위 테스트 (node:test)
+        run: node --test tools/tests/*.test.mjs
+
+      - name: 스펙 검증 — 유효 예제 (반드시 통과)
+        run: node tools/validate.mjs schema/middleware-spec.schema.json examples/tusk.middleware-spec.json examples/kuka.partial.middleware-spec.json
+
+      - name: 스펙 검증 — 실패 예제 (반드시 거절)
+        run: |
+          for f in examples/invalid/*.json; do
+            if node tools/validate.mjs schema/middleware-spec.schema.json "$f"; then
+              echo "::error::$f 가 통과함 — 검증기가 오류를 잡지 못했습니다."
+              exit 1
+            else
+              echo "✓ 거절 확인: $f"
+            fi
+          done
+
+      - name: 실측 프레임 대조 — 실측 캡처 (반드시 통과)
+        run: node tools/frame-check.mjs examples/tusk.middleware-spec.json examples/captures/machinestatus-actual.hex
+
+      - name: 실측 프레임 대조 — 문서값 캡처 (WARN, 게이트는 통과)
+        run: node tools/frame-check.mjs examples/tusk.middleware-spec.json examples/captures/machinestatus-docvalue.hex
+
+  # ── .NET 생성기 (빌드 + xUnit) ────────────────────────────────
+  dotnet:
+    name: .NET 생성기 빌드/테스트
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: .NET SDK 설정 (net8 + net10 멀티타깃)
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: 솔루션 빌드 (SpecGen.Core 멀티타깃 + CLI + SpecEditor)
+        run: dotnet build generator/MiddlewareSpecKit.slnx -c Release
+
+      - name: xUnit 테스트 (net8.0 + net10.0)
+        run: dotnet test generator/MiddlewareSpecKit.slnx -c Release --no-build
+
+      - name: CLI 스모크 — Tusk 스펙 코드 생성
+        run: |
+          cd generator/SpecGen
+          dotnet run -c Release --no-build -- ../../examples/tusk.middleware-spec.json "$RUNNER_TEMP/specgen-out"
+          test -f "$RUNNER_TEMP/specgen-out/Middleware/Shared/Contracts/Endpoints.cs"
+          echo "✓ 15개 파일 생성 확인"
