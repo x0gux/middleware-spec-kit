@@ -56,7 +56,7 @@ function decodeField(b, f, bigEndian) {
     case 'u16': return String(bigEndian ? (slice[0] << 8) | slice[1] : (slice[1] << 8) | slice[0]);
     case 'u32': return String(bigEndian
       ? ((slice[0] << 24) | (slice[1] << 16) | (slice[2] << 8) | slice[3]) >>> 0
-      : ((slice[3] << 24) | (slice[2] << 16) | (slice[1] << 8) | slice[3]) >>> 0);
+      : ((slice[3] << 24) | (slice[2] << 16) | (slice[1] << 8) | slice[0]) >>> 0);
     case 'ascii': return `"${String.fromCharCode(...slice).replace(/[^\x20-\x7E]/g, '.')}"`;
     case 'bcd':   return slice.map(x => x.toString(16).padStart(2, '0')).join('');
     default:      return slice.map(x => x.toString(16).padStart(2, '0').toUpperCase()).join(' ');
