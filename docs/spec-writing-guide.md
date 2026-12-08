@@ -250,7 +250,7 @@ StatusReport 필드 (fixed, totalLength 17): `state` @6 u8 · `unitId` @7 len4 a
 ```
 ① 스펙 작성       ← 이 가이드 + 편집기 (탭별로 문서 내용을 옮겨 적기)
 ② [검증] F5      ← 오류(✗)를 모두 제거. 경고(⚠)는 확인 권장
-③ [⚙ 코드 생성]  ← 검증 통과 시에만 가능. SampleBot 예제는 13개 파일 생성
+③ [⚙ 코드 생성]  ← 검증 통과 시에만 가능. SampleBot 예제는 14개 파일 생성
 ④ 실측 대조      ← node tools/frame-check.mjs <스펙> <캡처.hex> — FAIL 없어야
 ⑤ 실기 검증 체크  ← 기본정보 탭 '실기 검증 완료' 체크 → 배포 허용
 ```
@@ -274,13 +274,14 @@ node tools/frame-check.mjs examples/tutorial.middleware-spec.json examples/captu
 
 ```
 출력폴더/
+├── README.generated.md                              ← 항상 (조립 가이드·외부 의존성 체크리스트)
 ├── Database/schema.sql                              ← 항상 (persistence)
 ├── Desktop/Files/Network.Json                       ← 항상 (channels/timing 바인딩)
 └── Middleware/
     ├── Shared/Contracts/                            ← 항상 (endpoints/models/enums)
     │   ├── Endpoints.cs · ApiEnums.cs
     │   └── ApiRequestModels.cs · ApiResponseModels.cs
-    ├── Application/ProcessLogic.cs                  ← 항상 (stateMapping 스위치 + 콜백 진입점 스텁)
+    ├── Application/ProcessLogic.cs                  ← 항상 (상태 스위치 + 진입점·유형별 분기 뼈대)
     ├── Application/Ports/IOT/IMQTTPort.cs           ← mqtt 활성 → 3종
     ├── Application/Ports/Plc/IOpcuaPort.cs          ← opcua 활성 → 3종
     ├── Communication/Adapters/.../MQTTAdapter.cs · OPCUAAdapter.cs
@@ -289,11 +290,20 @@ node tools/frame-check.mjs examples/tutorial.middleware-spec.json examples/captu
 
 | 생성물 | 조건 |
 |---|---|
-| `Shared/Contracts/` 4종 + `Application/ProcessLogic.cs` + `Network.Json` + `schema.sql` | **항상 생성 (기본 7종)** |
+| `README.generated.md` + `Shared/Contracts/` 4종 + `Application/ProcessLogic.cs` + `Network.Json` + `schema.sql` | **항상 생성 (기본 8종)** |
 | 채널 3종 (Port/Adapter/Client) | `channels.mqtt/amqp/opcua/modbus`의 `enabled: true`일 때만 |
 
-ProcessLogic.cs에는 stateMapping이 `MapXxxState()` 스위치로, callbacks가
-`OnXxxAsync()` 진입점 스텁으로 생성됩니다 (시나리오 본문은 TODO — 수작업 영역).
+ProcessLogic.cs에는:
+- stateMapping이 엔터티별 `MapXxxState()` 스위치로 생성
+- 콜백이 `OnXxxAsync()` 진입점 + **요청 모델의 enum 프로퍼티 기준 유형별 분기 뼈대**
+  (예: `FeedbackRequest.ResultType` → SUCCESS/FAIL case) + 스펙 기록 성공 응답을
+  기본 반환 JSON 리터럴로 생성
+- 요청모델이 있는 엔드포인트가 `RunXxxAsync()` 발신 시나리오 진입점으로 생성
+  (예: `CreateTaskRequestBody.MissionType` → MOVE/ROTATE/DOCK case)
+- 흐름 본문은 TODO — 수작업 영역
+
+`README.generated.md`는 생성물 조립 절차·외부 의존성 체크리스트·미완(TODO) 위치·
+실측 검증 커맨드를 담고 있어, 생성 폴더만 전달받은 사람도 다음 단계를 알 수 있습니다.
 
 > 💡 **Middleware 아래에 Shared만 생겼다면?** 채널이 전부 비활성이라는 뜻입니다.
 > 편집기로 새로 만든 스펙은 `channels` 섹션이 없어 기본 7종만 생성됩니다.
@@ -309,6 +319,7 @@ ProcessLogic.cs에는 stateMapping이 `MapXxxState()` 스위치로, callbacks가
 > README의 "스펙 섹션 ↔ 생성 대상 매핑" 표의 자동화율을 참고하세요.
 >
 > 📦 **생성 코드가 참조하는 외부 요소** (템플릿 솔루션/패키지에서 제공 — 폴더만 던지면 컴파일 안 됨):
+> 이 목록은 매 생성마다 출력폴더의 `README.generated.md`에도 자동 포함됩니다.
 > - `Core.Network` 패키지 — 이벤트 인자 타입(ConnectEventArgs 등), MQTT/OPC-UA 전송 엔진
 > - `MiddlewareData` / `MiddlewareDataStore` — 연결 상태 플래그·데이터 저장소 (템플릿 프로젝트)
 > - 엔트리포인트/호스트 — DI 배선·HTTP/WebSocket 서버·Orchestrator (Program.cs 등, 템플릿 프로젝트)

@@ -33,7 +33,7 @@ public class CodeGeneratorTests : IDisposable
         },
         Endpoints =
         [
-            new EndpointDef { Id = "CreateTask", Group = "task", Method = "POST", Path = "/rpc/task/create", ResponseModel = "TaskInfo" },
+            new EndpointDef { Id = "CreateTask", Group = "task", Method = "POST", Path = "/rpc/task/create", RequestModel = "TaskInfo", ResponseModel = "TaskInfo" },
         ],
         Callbacks =
         [
@@ -60,12 +60,24 @@ public class CodeGeneratorTests : IDisposable
                     new PropertyDef { Name = "taskId", JsonName = "task_id", Type = "string" },
                     new PropertyDef { Name = "priority", Type = "int", Default = 50 },
                     new PropertyDef { Name = "strategy", Type = "enum", EnumRef = "Strategy", Default = "FAST" },
+                    new PropertyDef { Name = "state", Type = "enum", EnumRef = "TaskState" },
                 ],
             },
         ],
         Enums =
         [
             new EnumDef { Name = "Strategy", Values = [new EnumValue { Name = "FAST", WireValue = "1" }] },
+            new EnumDef
+            {
+                Name = "TaskState",
+                Values =
+                [
+                    new EnumValue { Name = "RUNNING", WireValue = 1 },
+                    new EnumValue { Name = "PAUSED", WireValue = 2 },
+                    new EnumValue { Name = "DONE", WireValue = 3 },
+                    new EnumValue { Name = "ERROR", WireValue = -1 },
+                ],
+            },
         ],
         Persistence = new PersistenceConfig { Provider = "sqlite", Tables = [new TableDef { Name = "tasks", Columns = [new ColumnDef { Name = "task_id", Type = "TEXT", PrimaryKey = true }] }] },
     };
@@ -75,7 +87,7 @@ public class CodeGeneratorTests : IDisposable
     {
         var result = CodeGenerator.Generate(Spec(mqttEnabled: false), _outDir);
 
-        Assert.Equal(7, result.FilesWritten); // 기본 7종 (Contracts 4 + ProcessLogic + Network.Json + schema.sql)
+        Assert.Equal(8, result.FilesWritten); // 기본 8종 (Contracts 4 + ProcessLogic + Network.Json + schema.sql + README.generated)
         Assert.Contains(result.WrittenFiles, f => f == "Middleware/Shared/Contracts/Endpoints.cs");
 
         var endpoints = File.ReadAllText(Path.Combine(_outDir, "Middleware/Shared/Contracts/Endpoints.cs"));
@@ -101,6 +113,17 @@ public class CodeGeneratorTests : IDisposable
         Assert.Contains("public async Task<string> OnFeedbackTaskAsync(TaskInfo request)", logic);
         Assert.Contains("{\"code\":200,\"msg\":\"success\"}", logic.Replace("\\\"", "\""));
         Assert.Contains("TODO: 공정 시나리오 구현", logic);
+
+        // 요청 모델의 enum 프로퍼티 → 유형별 분기 뼈대 (리포트 P2 "요청 기반 분기")
+        Assert.Contains("switch (request.state)", logic);
+        Assert.Contains("case \"RUNNING\":", logic);
+        Assert.Contains("case \"ERROR\":", logic);
+        Assert.Contains("// TODO: RUNNING 흐름 구현", logic);
+
+        // 요청모델 있는 엔드포인트 → 발신 시나리오 진입점
+        Assert.Contains("public async Task RunCreateTaskAsync(TaskInfo request)", logic);
+        Assert.Contains("switch (request.strategy)", logic);
+        Assert.Contains("case \"FAST\":", logic);
 
     }
 
@@ -178,7 +201,7 @@ public class CodeGeneratorTests : IDisposable
     {
         var result = CodeGenerator.Generate(Spec(mqttEnabled: true), _outDir);
 
-        Assert.Equal(10, result.FilesWritten); // 기본 7 + MQTT 3
+        Assert.Equal(11, result.FilesWritten); // 기본 8 + MQTT 3
         Assert.Contains(result.WrittenFiles, f => f == "Middleware/Application/Ports/IOT/IMQTTPort.cs");
         Assert.Contains(result.WrittenFiles, f => f == "Middleware/Communication/Adapters/IOT/MQTTAdapter.cs");
         Assert.Contains(result.WrittenFiles, f => f == "Middleware/Communication/Infrastructure/IOT/MQTTClient.cs");
@@ -193,9 +216,22 @@ public class CodeGeneratorTests : IDisposable
     {
         var result = CodeGenerator.Generate(Spec(mqttEnabled: false, amqpEnabled: false), _outDir);
 
-        Assert.Equal(7, result.FilesWritten); // 기본 7종 — 채널 템플릿 미생성
+        Assert.Equal(8, result.FilesWritten); // 기본 8종 — 채널 템플릿 미생성
         Assert.DoesNotContain(result.WrittenFiles, f => f.Contains("MQTT"));
         Assert.DoesNotContain(result.WrittenFiles, f => f.Contains("AMQP"));
+    }
+
+    [Fact]
+    public void Generates_OutputReadme_WithAssemblyChecklist()
+    {
+        CodeGenerator.Generate(Spec(mqttEnabled: true), _outDir);
+
+        var readme = File.ReadAllText(Path.Combine(_outDir, "README.generated.md"));
+        Assert.Contains("어셈블리 전 체크리스트", readme);
+        Assert.Contains("Core.Network", readme);                       // 외부 의존성 안내
+        Assert.Contains("Middleware/Application/ProcessLogic.cs", readme); // 생성 파일 목록
+        Assert.Contains("MQTT 브로커 — clientId `TestHMI`", readme);   // 채널 조건부 정보
+        Assert.Contains("수작업 구현 필요", readme);                    // TODO 위치 안내
     }
 
     [Fact]

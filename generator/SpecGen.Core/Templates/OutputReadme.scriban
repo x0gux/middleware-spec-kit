@@ -1,0 +1,55 @@
+# 생성 코드 조립 안내 (auto-generated)
+
+이 폴더는 **middleware-spec-kit SpecGen**이 스펙에서 도출한 코드 뼈대입니다.
+완전한 실행 가능한 솔루션이 아니며, 아래 체크리스트대로 템플릿 솔루션에 조립해야 합니다.
+다음 생성 시 이 파일은 덮어써집니다 — 수작업 메모는 이 파일에 남기지 마세요.
+
+- 벤더: **{{ spec.meta.vendorName }}** / 시스템: **{{ spec.meta.systemName }}**
+{{ if spec.meta.specDoc }}- 근거 문서: {{ spec.meta.specDoc }}{{ if spec.meta.specDocVerified }} (실기 검증 완료){{ else }} **[미검증 — 실측 대조 전 배포 금지]**{{ end }}
+{{ end }}- 프로젝트: {{ spec.meta.projectName }} / 네임스페이스: {{ spec.meta.rootNamespace }}
+
+## 1. 생성된 파일
+
+{{ for f in outputFiles }}- `{{ f }}`
+{{ end }}
+## 2. 어셈블리 전 체크리스트 — 생성 코드가 참조하는 외부 요소
+
+이 코드는 아래 요소를 **참조만** 합니다. 폴더 자체에는 없으며, 템플릿 솔루션/패키지에서 제공됩니다:
+
+1. `Middleware_Library` 템플릿 솔루션 — `.csproj`, `App.config`, DI 등록, Desktop 호스트
+   (생성 파일을 해당 프로젝트 폴더 구조에 맞게 복사)
+2. `Core.Network` NuGet 패키지 — 이벤트 인자 타입(ConnectEventArgs 등)과
+   MQTT/OPC-UA 전송 엔진
+3. `MiddlewareData` / `MiddlewareDataStore` — 연결 상태 플래그·데이터 저장소 (템플릿 프로젝트)
+4. `Program.cs` / Orchestrator — DI 배선, HTTP/WebSocket 호스트, 연결 수명주기 관리 (**수작업**)
+{{ if spec.channels && spec.channels.mqtt && spec.channels.mqtt.enabled }}5. MQTT 브로커 — clientId `{{ spec.channels.mqtt.clientId }}`, 구독 토픽 `{{ spec.channels.mqtt.defaultSubscribeTopic }}` (환경별 상이 시 주입 생성자 사용)
+{{ end }}{{ if spec.channels && spec.channels.opcua && spec.channels.opcua.enabled && spec.channels.opcua.host }}5. OPC-UA 서버 — {{ spec.channels.opcua.host }}:{{ spec.channels.opcua.port }}
+{{ end }}
+## 3. 미완(TODO) 위치 — 수작업 구현 필요
+
+| 위치 | 내용 |
+|---|---|
+| `Middleware/Application/ProcessLogic.cs` | 공정 시나리오 본문 — 유형별 분기 아래 흐름 구현 |
+{{ if spec.channels && spec.channels.mqtt && spec.channels.mqtt.enabled }}| `Middleware/Communication/Adapters/IOT/MQTTAdapter.cs` | 수신 메시지 처리 (순수 중계 설계 — 상위 계층에서 파싱) |
+{{ end }}{{ if spec.channels && spec.channels.opcua && spec.channels.opcua.enabled }}| `Middleware/Communication/Adapters/Plc/OPCUAAdapter.cs` | 다중 라인 확장 (`if (e == "Line")` 블록) |
+| `Middleware/Communication/Infrastructure/Plc/OPCUAClient.cs` | 하트비트 감시 연결 (`IsPLCHeartbeatAlive`를 연결 판정에 추가) |
+{{ end }}
+## 4. 실측 검증 (배포 게이트)
+
+{{ if spec.binaryProtocol }}실장비 캡처(hex)와 대조하세요 — CHK 불일치는 종료코드 1:
+
+```bash
+node tools/frame-check.mjs <스펙.json> <캡처.hex>
+```
+
+전부 통과하면 스펙의 `meta.specDocVerified=true`로 갱신합니다.
+{{ else }}이 스펙은 REST 전용(binaryProtocol 없음) — frame-check 대상이 아닙니다.
+REST API 정의는 실호출로 검증 후 `meta.specDocVerified=true`로 갱신하세요.
+{{ end }}
+## 5. 재생성
+
+스펙 수정 후 같은 명령으로 재생성하면 이 폴더 전체가 갱신됩니다:
+
+```bash
+cd generator/SpecGen && dotnet run -- <스펙.json> <출력폴더>
+```

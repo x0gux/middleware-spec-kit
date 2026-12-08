@@ -20,10 +20,18 @@
 - SpecEditor: 고정값 필드 드롭다운 편집 — 엔드포인트 그룹/메서드, 콜백 메서드, 모델 종류, 프로퍼티 타입/항목타입
 - 스펙 작성 가이드 (`docs/spec-writing-guide.md`) — 가상 벤더 SampleBot을 탭별로 따라 만드는 예시 문서
 - 튜토리얼 완전 예제 (`examples/tutorial.middleware-spec.json`) — 스키마의 모든 필드를 포함,
-  검증기 통과 + 코드 13개 파일 생성 + 실측 프레임 대조 PASS 확인, 캡처 샘플(`samplebot-tutorial.hex`) 동반
-- `Application/ProcessLogic.cs` 스캐폴딩 생성 (기본 템플릿 6종 → 7종) —
-  stateMapping을 엔터티별 `MapXxxState()` 스위치로, callbacks를 `OnXxxAsync()` 진입점
-  스텁(기록된 성공 응답 주석 포함)으로 생성. 시나리오 본문은 수작업 영역
+  검증기 통과 + 코드 14개 파일 생성 + 실측 프레임 대조 PASS 확인, 캡처 샘플(`samplebot-tutorial.hex`) 동반
+- `Application/ProcessLogic.cs` 스캐폴딩 생성 (기본 템플릿 6종 → 8종) —
+  stateMapping을 엔터티별 `MapXxxState()` 스위치로 생성, 콜백은 `OnXxxAsync()` 진입점,
+  요청모델 있는 엔드포인트는 `RunXxxAsync()` 발신 진입점으로 생성.
+  요청 모델의 enum 프로퍼티를 **유형별 분기 뼈대**(MissionType → MOVE/ROTATE/DOCK,
+  ResultType → SUCCESS/FAIL case)로 변환 — 완성도 리포트 P2 "요청 기반 분기" 대응.
+  흐름 본문은 수작업 영역
+- `README.generated.md` 출력 신설 — 생성 파일 목록, 어셈블리 전 외부 의존성 체크리스트
+  (Core.Network·MiddlewareData/Store·엔트리포인트), 미완(TODO) 위치, 실측 검증 커맨드.
+  완성도 리포트 "엔트리포인트/의존성 문서화" 항목 대응
+- MQTTClient 설정 주입 생성자 오버로드 추가 — `MQTTClient(clientId, defaultSubscribeTopic)`.
+  완성도 리포트 "하드코딩 설정값" 항목: Network.Json 로더 연동 경로 마련
 - Properties/(AssemblyInfo·launchSettings)는 의도적으로 미생성 — SDK 프로젝트
   AssemblyInfo 자동 생성과의 중복 충돌 방지 (가이드에 사유 기록)
 

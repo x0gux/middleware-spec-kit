@@ -19,6 +19,7 @@ public static class CodeGenerator
         ("ProcessLogic.scriban",      "Middleware/Application/ProcessLogic.cs"),
         ("Network.Json.scriban",      "Desktop/Files/Network.Json"),
         ("schema.sql.scriban",        "Database/schema.sql"),
+        ("OutputReadme.scriban",      "README.generated.md"),
     ];
 
     private static readonly (string ResourceSuffix, string OutPath)[] MqttTemplates =
@@ -94,7 +95,8 @@ public static class CodeGenerator
         var ctx = new TemplateContext { MemberRenamer = CamelCase };
         var globals = new ScriptObject { ["spec"] = spec, ["net"] = net };
         globals.Add("stateGroups", BuildStateSwitchGroups(spec));
-        globals.Add("callbackEntries", BuildCallbackEntryPoints(spec));
+        globals.Add("entryPoints", BuildEntryPoints(spec));
+        globals.Add("outputFiles", templates.Select(t => t.OutPath).ToList());
         globals.Import("cstype", new Func<PropertyDef, string>(CsType));
         globals.Import("csdefault", new Func<PropertyDef, string>(CsDefault));
         ctx.PushGlobal(globals);
@@ -132,13 +134,24 @@ public static class CodeGenerator
         public string? Fallback { get; init; }
     }
 
-    /// <summary>callbacks → ProcessLogic 진입점 스텁 정보. 성공 응답은 C# 문자열 리터럴로 준비.</summary>
-    public sealed class CallbackEntryPoint
+    /// <summary>요청 모델의 enum 프로퍼티 → 미션/결과 유형별 분기 뼈대 정보.</summary>
+    public sealed class EnumBranchInfo
     {
+        public string PropertyName { get; init; } = "";
+        public List<string> Values { get; init; } = [];
+    }
+
+    /// <summary>ProcessLogic 시나리오 진입점 — callback(상대→MW) 또는 endpoint(MW→상대, 요청모델 있는 경우).</summary>
+    public sealed class EntryPointInfo
+    {
+        public string Kind { get; init; } = "callback";   // callback | endpoint
         public string Id { get; init; } = "";
-        public string RequestModel { get; init; } = "object";
+        public string Method { get; init; } = "";
+        public string Path { get; init; } = "";
         public string? Description { get; init; }
+        public string? RequestModel { get; init; }
         public string? SuccessLiteral { get; init; }
+        public List<EnumBranchInfo> EnumBranches { get; init; } = [];
     }
 
     private static List<StateSwitchGroup> BuildStateSwitchGroups(MiddlewareSpec spec) =>
@@ -153,16 +166,62 @@ public static class CodeGenerator
             }),
     ];
 
-    private static List<CallbackEntryPoint> BuildCallbackEntryPoints(MiddlewareSpec spec) =>
-    [
-        .. spec.Callbacks.Select(cb => new CallbackEntryPoint
+    /// <summary>
+    /// 시나리오 진입점 목록 — 콜백(항상) + 요청모델이 있는 엔드포인트.
+    /// 요청 모델의 enum 프로퍼티를 유형별 분기 뼈대로 변환한다 (리포트 P2 "요청 기반 분기").
+    /// </summary>
+    private static List<EntryPointInfo> BuildEntryPoints(MiddlewareSpec spec)
+    {
+        var models = spec.Models.ToDictionary(m => m.Name, m => m);
+        var enums = spec.Enums.ToDictionary(e => e.Name, e => e);
+
+        List<EnumBranchInfo> BranchesOf(string? modelName)
         {
-            Id = cb.Id,
-            RequestModel = string.IsNullOrWhiteSpace(cb.RequestModel) ? "object" : cb.RequestModel,
-            Description = cb.Description,
-            SuccessLiteral = cb.SuccessResponse is null ? null : ToCSharpLiteral(JsonSerializer.Serialize(cb.SuccessResponse)),
-        }),
-    ];
+            if (modelName is null || !models.TryGetValue(modelName, out var model)) return [];
+            return
+            [
+                .. model.Properties
+                    .Where(p => p.Type == "enum" && p.EnumRef is not null && enums.ContainsKey(p.EnumRef))
+                    .Select(p => new EnumBranchInfo
+                    {
+                        PropertyName = p.Name,
+                        Values = [.. enums[p.EnumRef!].Values.Select(v => v.Name)],
+                    }),
+            ];
+        }
+
+        var result = new List<EntryPointInfo>();
+
+        foreach (var cb in spec.Callbacks)
+            result.Add(new EntryPointInfo
+            {
+                Kind = "callback",
+                Id = cb.Id,
+                Method = cb.Method,
+                Path = cb.Path,
+                Description = cb.Description,
+                RequestModel = string.IsNullOrWhiteSpace(cb.RequestModel) ? "object" : cb.RequestModel,
+                SuccessLiteral = cb.SuccessResponse is null ? null : ToCSharpLiteral(JsonSerializer.Serialize(cb.SuccessResponse)),
+                EnumBranches = BranchesOf(cb.RequestModel),
+            });
+
+        foreach (var ep in spec.Endpoints)
+        {
+            if (string.IsNullOrWhiteSpace(ep.RequestModel)) continue; // 발신 전용 — 시나리오 진입점 아님
+            result.Add(new EntryPointInfo
+            {
+                Kind = "endpoint",
+                Id = ep.Id,
+                Method = ep.Method,
+                Path = ep.Path,
+                Description = ep.Description,
+                RequestModel = ep.RequestModel,
+                EnumBranches = BranchesOf(ep.RequestModel),
+            });
+        }
+
+        return result;
+    }
 
     private static string ToCSharpLiteral(string s) =>
         "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
