@@ -9,6 +9,9 @@
 [![CI](https://github.com/x0gux/middleware-spec-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/x0gux/middleware-spec-kit/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
+> 📖 **처음이신가요?** [스펙 작성 가이드](docs/spec-writing-guide.md) — 가상 벤더 SampleBot을
+> 처음부터 끝까지 따라 만드는 예시 문서 (모든 필드 예시값 포함)
+
 ---
 
 ## 품질 보증 (자동화)
@@ -39,8 +42,11 @@ middleware-spec-kit/
 ├── examples/
 │   ├── tusk.middleware-spec.json     ← Tusk ACS 전체 예제 (실제 코드에서 추출)
 │   ├── kuka.partial.middleware-spec.json ← KUKA K-MReS 부분 예제 (mission 기반, 구조가 다른 벤더)
+│   ├── tutorial.middleware-spec.json ← 튜토리얼 완전 예제 — 스키마의 모든 필드 포함 (가이드용)
 │   ├── invalid/                      ← 실패 예제 6건 (CI에서 "반드시 거절" 단정)
-│   └── captures/                     ← 실측 캡처 샘플 (MachineStatus LEN 사례 재현)
+│   └── captures/                     ← 실측 캡처 샘플 (MachineStatus LEN 사례 + 튜토리얼 프레임)
+├── docs/
+│   └── spec-writing-guide.md         ← 스펙 작성 가이드 (SampleBot 예제 따라 만들기)
 ├── tools/
 │   ├── validate.mjs                  ← 의존성 없는 JSON 검증기 (Node 내장만 사용)
 │   ├── frame-check.mjs               ← 실측 캡처 프레임 vs 스펙 대조 검증기

@@ -18,6 +18,9 @@
 - SpecEditor: 벤더 프리셋 — Tusk/KUKA/Omron/Dambach 선택 시 검증된 기본값(시스템명·프로젝트명·타이밍 등)을 자동 채움.
   벤더를 바꾸면 프리셋이 채운 값도 함께 갱신되고 사용자가 직접 수정한 값만 유지
 - SpecEditor: 고정값 필드 드롭다운 편집 — 엔드포인트 그룹/메서드, 콜백 메서드, 모델 종류, 프로퍼티 타입/항목타입
+- 스펙 작성 가이드 (`docs/spec-writing-guide.md`) — 가상 벤더 SampleBot을 탭별로 따라 만드는 예시 문서
+- 튜토리얼 완전 예제 (`examples/tutorial.middleware-spec.json`) — 스키마의 모든 필드를 포함,
+  검증기 통과 + 코드 12개 파일 생성 + 실측 프레임 대조 PASS 확인, 캡처 샘플(`samplebot-tutorial.hex`) 동반
 
 ### 수정
 
