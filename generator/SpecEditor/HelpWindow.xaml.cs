@@ -41,17 +41,17 @@ public partial class HelpWindow : Window
 
     private static string TitleOf(string key) => key switch
     {
-        "start"        => "🚀 시작하기 (전체 흐름)",
-        "overview"     => "🏠 개요 탭 (대시보드)",
-        "basic"        => "📋 기본정보 탭",
+        "start"        => "시작하기 (전체 흐름)",
+        "overview"     => "개요 탭 (대시보드)",
+        "basic"        => "기본정보 탭",
         "endpoints"    => "→ Endpoints 탭",
         "callbacks"    => "← Callbacks 탭",
-        "push"         => "⚡ 푸시채널 탭",
-        "models"       => "🧩 모델 탭",
-        "enums"        => "🔤 열거형 탭",
-        "timing"       => "⏱ 통신 파라미터 탭",
-        "troubleshoot" => "🔧 오류 해결",
-        "cli"          => "⌨ CLI 도구 (고급)",
+        "push"         => "푸시채널 탭",
+        "models"       => "모델 탭",
+        "enums"        => "열거형 탭",
+        "timing"       => "통신 파라미터 탭",
+        "troubleshoot" => "오류 해결",
+        "cli"          => "CLI 도구 (고급)",
         _              => key,
     };
 
@@ -103,8 +103,8 @@ public partial class HelpWindow : Window
             H("워크플로 6단계"),
             Bullet("① 문서 수령 — 기본정보 탭의 '근거 문서' 등록 여부"),
             Bullet("② 스펙 작성 — 각 탭에 내용이 있는지 (엔드포인트/모델 등 개수)"),
-            Bullet("③ 검증 — [✔ 검증](F5) 실행 결과. 오류가 있으면 빨간 안내"),
-            Bullet("④ 코드 생성 — [⚙ 코드 생성...] 실행 이력과 파일 수"),
+            Bullet("③ 검증 — [✓ 검증](F5) 실행 결과. 오류가 있으면 빨간 안내"),
+            Bullet("④ 코드 생성 — [코드 생성...] 실행 이력과 파일 수"),
             Bullet("⑤ 실측 대조 — tools/frame-check.mjs로 실장비 캡처(hex) 대조"),
             Bullet("⑥ 배포 허용 — '실기 검증 완료' 체크 상태"),
             H("배포 게이트 카드"),
@@ -246,9 +246,9 @@ public partial class HelpWindow : Window
     private static TextBlock H(string t) => new()
     {
         Text = t,
-        FontSize = 19,
-        FontWeight = FontWeights.Bold,
-        Foreground = new SolidColorBrush(Color.FromRgb(0x51, 0x2B, 0xD4)),
+        FontSize = 20,
+        FontWeight = FontWeights.SemiBold,
+        Foreground = new SolidColorBrush(Color.FromRgb(0x16, 0x16, 0x16)),
         Margin = new Thickness(0, 4, 0, 10),
     };
 
@@ -275,40 +275,40 @@ public partial class HelpWindow : Window
         Margin = new Thickness(0, 0, 0, 7),
         Children =
         {
-            new TextBlock { Text = "•  ", Foreground = Brushes.SteelBlue, FontSize = 13.5 },
+            new TextBlock { Text = "•  ", Foreground = new SolidColorBrush(Color.FromRgb(0x0F, 0x62, 0xFE)), FontSize = 13.5 },
             new TextBlock { Text = t, TextWrapping = TextWrapping.Wrap, FontSize = 13.5, Width = 620 },
         },
     };
 
     private static Border Warn(string t) => new()
     {
-        Background = new SolidColorBrush(Color.FromRgb(0xFF, 0xFB, 0xEB)),
-        BorderBrush = new SolidColorBrush(Color.FromRgb(0xD9, 0x77, 0x06)),
-        BorderThickness = new Thickness(0, 0, 0, 3),
+        Background = new SolidColorBrush(Color.FromRgb(0xFC, 0xF4, 0xD6)),
+        BorderBrush = new SolidColorBrush(Color.FromRgb(0xF1, 0xC2, 0x1B)),
+        BorderThickness = new Thickness(3, 0, 0, 0),
         Padding = new Thickness(12, 8, 12, 8),
         Margin = new Thickness(0, 4, 0, 12),
-        CornerRadius = new CornerRadius(6),
+        CornerRadius = new CornerRadius(0),
         Child = new TextBlock
         {
             Text = "⚠ " + t,
             TextWrapping = TextWrapping.Wrap,
             FontSize = 13,
-            Foreground = new SolidColorBrush(Color.FromRgb(0xB4, 0x53, 0x09)),
+            Foreground = new SolidColorBrush(Color.FromRgb(0x16, 0x16, 0x16)),
         },
     };
 
     private static Border Code(string t) => new()
     {
-        Background = new SolidColorBrush(Color.FromRgb(0x1E, 0x1E, 0x2E)),
+        Background = new SolidColorBrush(Color.FromRgb(0x16, 0x16, 0x16)),
         Padding = new Thickness(12, 10, 12, 10),
         Margin = new Thickness(0, 2, 0, 12),
-        CornerRadius = new CornerRadius(8),
+        CornerRadius = new CornerRadius(0),
         Child = new TextBlock
         {
             Text = t,
-            FontFamily = new FontFamily("Consolas"),
+            FontFamily = new FontFamily("IBM Plex Mono, Cascadia Mono, Consolas"),
             FontSize = 12.5,
-            Foreground = new SolidColorBrush(Color.FromRgb(0xE6, 0xE6, 0xF0)),
+            Foreground = new SolidColorBrush(Color.FromRgb(0xF4, 0xF4, 0xF4)),
             TextWrapping = TextWrapping.Wrap,
         },
     };

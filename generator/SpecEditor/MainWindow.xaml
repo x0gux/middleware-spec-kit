@@ -4,6 +4,7 @@
         Title="Middleware Spec Editor" Height="860" Width="1320"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource PageBrush}"
+        FontFamily="{StaticResource AppFontFamily}"
         PreviewKeyDown="OnPreviewKeyDown">
     <DockPanel>
 
@@ -11,10 +12,13 @@
         <Border DockPanel.Dock="Top" Background="White" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="0,0,0,1" Padding="14,10">
             <DockPanel>
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="📋" FontSize="18" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                    <TextBlock Text="Middleware Spec Editor" FontSize="15" FontWeight="Bold" VerticalAlignment="Center"
+                    <Border Width="22" Height="22" Background="{StaticResource PrimaryBrush}" VerticalAlignment="Center" Margin="0,0,10,0">
+                        <TextBlock Text="M" Foreground="{StaticResource OnPrimaryBrush}" FontSize="13" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <TextBlock Text="Middleware Spec Editor" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"
                                Foreground="{StaticResource TextBrush}"/>
-                    <Border Background="{StaticResource AccentSoftBrush}" CornerRadius="4" Padding="6,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                    <Border Background="{StaticResource AccentSoftBrush}" BorderBrush="{StaticResource AccentBorderBrush}" BorderThickness="1" CornerRadius="0" Padding="8,2" Margin="12,0,0,0" VerticalAlignment="Center">
                         <TextBlock x:Name="FileStatusText" Text="새 스펙" FontSize="11.5" Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold"/>
                     </Border>
                 </StackPanel>
@@ -26,14 +30,14 @@
         <!-- ══════════ 툴바 ══════════ -->
         <Border DockPanel.Dock="Top" Background="White" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="0,0,0,1" Padding="10,8">
             <StackPanel Orientation="Horizontal">
-                <Button Content="🆕 새로 만들기" Style="{StaticResource ToolButton}" Click="OnNew" ToolTip="빈 스펙으로 처음부터 작성"/>
-                <Button Content="📂 열기" Style="{StaticResource ToolButton}" Click="OnOpen" ToolTip="Ctrl+O"/>
-                <Button Content="💾 저장" Style="{StaticResource ToolButton}" Click="OnSave" ToolTip="Ctrl+S"/>
-                <Separator Width="14" Margin="4,0"/>
-                <Button Content="✔ 검증" Style="{StaticResource PrimaryButton}" Click="OnValidate" ToolTip="F5 — 오류·경고·중복 확인"/>
-                <Button Content="⚙ 코드 생성..." Style="{StaticResource ToolButton}" Click="OnGenerate" ToolTip="검증 통과 시에만 실행 가능"/>
-                <Separator Width="14" Margin="4,0"/>
-                <Button Content="❓ 도움말" Style="{StaticResource ToolButton}" Click="OnHelp" ToolTip="F1 — 현재 탭 사용법과 전체 워크플로우"/>
+                <Button Content="새로 만들기" Style="{StaticResource ToolButton}" Click="OnNew" ToolTip="빈 스펙으로 처음부터 작성"/>
+                <Button Content="열기" Style="{StaticResource ToolButton}" Click="OnOpen" ToolTip="Ctrl+O"/>
+                <Button Content="저장" Style="{StaticResource ToolButton}" Click="OnSave" ToolTip="Ctrl+S"/>
+                <Separator/>
+                <Button Content="검증" Style="{StaticResource PrimaryButton}" Click="OnValidate" ToolTip="F5 — 오류·경고·중복 확인"/>
+                <Button Content="코드 생성..." Style="{StaticResource ToolButton}" Click="OnGenerate" ToolTip="검증 통과 시에만 실행 가능"/>
+                <Separator/>
+                <Button Content="도움말" Style="{StaticResource ToolButton}" Click="OnHelp" ToolTip="F1 — 현재 탭 사용법과 전체 워크플로우"/>
 
                 <!-- 검증 결과 칩 -->
                 <StackPanel Orientation="Horizontal" Margin="18,0,0,0" VerticalAlignment="Center">
@@ -76,7 +80,7 @@
 
             <!-- ── 0. 개요 ── -->
             <TabItem Tag="overview">
-                <TabItem.Header><StackPanel Orientation="Horizontal"><TextBlock Text="🏠 "/><TextBlock Text="개요"/></StackPanel></TabItem.Header>
+                <TabItem.Header><TextBlock Text="개요"/></TabItem.Header>
                 <Grid Margin="4">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
@@ -91,7 +95,7 @@
                             <TextBlock Text="위에서 아래로 진행합니다. 모든 단계가 끝나면 배포할 수 있습니다."
                                        Style="{StaticResource HintText}" Margin="0,2,0,10"/>
                             <StackPanel x:Name="WorkflowPanel">
-                                <Border x:Name="OvStep1" CornerRadius="6" Padding="10,8" Margin="0,0,0,6" Background="{StaticResource PageBrush}">
+                                <Border x:Name="OvStep1" CornerRadius="0" Padding="10,8" Margin="0,0,0,6" Background="{StaticResource PageBrush}">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock x:Name="OvStepIcon1" Text="①" FontSize="16" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" Margin="0,0,10,0" VerticalAlignment="Center"/>
                                         <StackPanel>
@@ -100,7 +104,7 @@
                                         </StackPanel>
                                     </StackPanel>
                                 </Border>
-                                <Border x:Name="OvStep2" CornerRadius="6" Padding="10,8" Margin="0,0,0,6" Background="{StaticResource PageBrush}">
+                                <Border x:Name="OvStep2" CornerRadius="0" Padding="10,8" Margin="0,0,0,6" Background="{StaticResource PageBrush}">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock x:Name="OvStepIcon2" Text="②" FontSize="16" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" Margin="0,0,10,0" VerticalAlignment="Center"/>
                                         <StackPanel>
@@ -109,25 +113,25 @@
                                         </StackPanel>
                                     </StackPanel>
                                 </Border>
-                                <Border x:Name="OvStep3" CornerRadius="6" Padding="10,8" Margin="0,0,0,6" Background="{StaticResource PageBrush}">
+                                <Border x:Name="OvStep3" CornerRadius="0" Padding="10,8" Margin="0,0,0,6" Background="{StaticResource PageBrush}">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock x:Name="OvStepIcon3" Text="③" FontSize="16" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" Margin="0,0,10,0" VerticalAlignment="Center"/>
                                         <StackPanel>
                                             <TextBlock Text="검증 — 규칙 위반·참조 오류·중복 확인" FontSize="12.5" FontWeight="SemiBold"/>
-                                            <TextBlock x:Name="OvStepSub3" Text="아직 검증하지 않음 — [✔ 검증] 또는 F5" FontSize="11" Foreground="{StaticResource MutedBrush}"/>
+                                            <TextBlock x:Name="OvStepSub3" Text="아직 검증하지 않음 — [검증] 또는 F5" FontSize="11" Foreground="{StaticResource MutedBrush}"/>
                                         </StackPanel>
                                     </StackPanel>
                                 </Border>
-                                <Border x:Name="OvStep4" CornerRadius="6" Padding="10,8" Margin="0,0,0,6" Background="{StaticResource PageBrush}">
+                                <Border x:Name="OvStep4" CornerRadius="0" Padding="10,8" Margin="0,0,0,6" Background="{StaticResource PageBrush}">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock x:Name="OvStepIcon4" Text="④" FontSize="16" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" Margin="0,0,10,0" VerticalAlignment="Center"/>
                                         <StackPanel>
                                             <TextBlock Text="코드 생성 — 골격 코드 출력" FontSize="12.5" FontWeight="SemiBold"/>
-                                            <TextBlock x:Name="OvStepSub4" Text="생성 이력 없음 — [⚙ 코드 생성...]" FontSize="11" Foreground="{StaticResource MutedBrush}"/>
+                                            <TextBlock x:Name="OvStepSub4" Text="생성 이력 없음 — [코드 생성...]" FontSize="11" Foreground="{StaticResource MutedBrush}"/>
                                         </StackPanel>
                                     </StackPanel>
                                 </Border>
-                                <Border x:Name="OvStep5" CornerRadius="6" Padding="10,8" Margin="0,0,0,6" Background="{StaticResource PageBrush}">
+                                <Border x:Name="OvStep5" CornerRadius="0" Padding="10,8" Margin="0,0,0,6" Background="{StaticResource PageBrush}">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock x:Name="OvStepIcon5" Text="⑤" FontSize="16" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" Margin="0,0,10,0" VerticalAlignment="Center"/>
                                         <StackPanel>
@@ -136,7 +140,7 @@
                                         </StackPanel>
                                     </StackPanel>
                                 </Border>
-                                <Border x:Name="OvStep6" CornerRadius="6" Padding="10,8" Background="{StaticResource PageBrush}">
+                                <Border x:Name="OvStep6" CornerRadius="0" Padding="10,8" Background="{StaticResource PageBrush}">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock x:Name="OvStepIcon6" Text="⑥" FontSize="16" FontWeight="Bold" Foreground="{StaticResource MutedBrush}" Margin="0,0,10,0" VerticalAlignment="Center"/>
                                         <StackPanel>
@@ -154,7 +158,7 @@
                         <Border x:Name="OvGateCard" Style="{StaticResource Card}" Padding="14,12" Margin="0,0,0,10"
                                 Background="{StaticResource WarnSoftBrush}" BorderBrush="{StaticResource WarnBorderBrush}">
                             <StackPanel>
-                                <TextBlock x:Name="OvGateTitle" Text="🚧 배포 게이트: 미검증" FontSize="13.5" FontWeight="Bold" Foreground="{StaticResource WarnBrush}"/>
+                                <TextBlock x:Name="OvGateTitle" Text="배포 게이트: 미검증" FontSize="13.5" FontWeight="Bold" Foreground="{StaticResource WarnBrush}"/>
                                 <TextBlock x:Name="OvGateDetail" Text="실기 트래픽 검증 전에는 배포 금지 — MachineStatus LEN 사례처럼 문서가 틀릴 수 있습니다."
                                            FontSize="11.5" TextWrapping="Wrap" Foreground="{StaticResource TextBrush}" Margin="0,3,0,0"/>
                             </StackPanel>
@@ -162,16 +166,16 @@
 
                         <Border Style="{StaticResource Card}" Padding="0" Margin="0,0,0,10">
                             <StackPanel>
-                                <Border Background="{StaticResource HeaderBgBrush}" Padding="14,8" CornerRadius="8,8,0,0">
+                                <Border Background="{StaticResource HeaderBgBrush}" Padding="14,8" CornerRadius="0">
                                     <TextBlock Text="스펙 구성 현황" Style="{StaticResource SectionTitle}" FontSize="12.5"/>
                                 </Border>
                                 <UniformGrid Columns="3" Margin="10,10,10,4">
                                     <StackPanel Margin="6,4"><TextBlock x:Name="OvStatEndpoints" Text="0" Style="{StaticResource StatNumber}" FontSize="21"/><TextBlock Text="엔드포인트 (MW→상대)" Style="{StaticResource StatLabel}"/></StackPanel>
-                                    <StackPanel Margin="6,4"><TextBlock x:Name="OvStatCallbacks" Text="0" Style="{StaticResource StatNumber}" FontSize="21" Foreground="{StaticResource SuccessBrush}"/><TextBlock Text="콜백 (상대→MW)" Style="{StaticResource StatLabel}"/></StackPanel>
-                                    <StackPanel Margin="6,4"><TextBlock x:Name="OvStatPush" Text="0" Style="{StaticResource StatNumber}" FontSize="21" Foreground="#7C3AED"/><TextBlock Text="푸시채널 (WebSocket)" Style="{StaticResource StatLabel}"/></StackPanel>
-                                    <StackPanel Margin="6,4"><TextBlock x:Name="OvStatModels" Text="0" Style="{StaticResource StatNumber}" FontSize="21" Foreground="#0891B2"/><TextBlock Text="모델 (DTO)" Style="{StaticResource StatLabel}"/></StackPanel>
-                                    <StackPanel Margin="6,4"><TextBlock x:Name="OvStatEnums" Text="0" Style="{StaticResource StatNumber}" FontSize="21" Foreground="#DB2777"/><TextBlock Text="열거형" Style="{StaticResource StatLabel}"/></StackPanel>
-                                    <StackPanel Margin="6,4"><TextBlock x:Name="OvStatProps" Text="0" Style="{StaticResource StatNumber}" FontSize="21" Foreground="#CA8A04"/><TextBlock Text="모델 프로퍼티" Style="{StaticResource StatLabel}"/></StackPanel>
+                                    <StackPanel Margin="6,4"><TextBlock x:Name="OvStatCallbacks" Text="0" Style="{StaticResource StatNumber}" FontSize="21"/><TextBlock Text="콜백 (상대→MW)" Style="{StaticResource StatLabel}"/></StackPanel>
+                                    <StackPanel Margin="6,4"><TextBlock x:Name="OvStatPush" Text="0" Style="{StaticResource StatNumber}" FontSize="21"/><TextBlock Text="푸시채널 (WebSocket)" Style="{StaticResource StatLabel}"/></StackPanel>
+                                    <StackPanel Margin="6,4"><TextBlock x:Name="OvStatModels" Text="0" Style="{StaticResource StatNumber}" FontSize="21"/><TextBlock Text="모델 (DTO)" Style="{StaticResource StatLabel}"/></StackPanel>
+                                    <StackPanel Margin="6,4"><TextBlock x:Name="OvStatEnums" Text="0" Style="{StaticResource StatNumber}" FontSize="21"/><TextBlock Text="열거형" Style="{StaticResource StatLabel}"/></StackPanel>
+                                    <StackPanel Margin="6,4"><TextBlock x:Name="OvStatProps" Text="0" Style="{StaticResource StatNumber}" FontSize="21"/><TextBlock Text="모델 프로퍼티" Style="{StaticResource StatLabel}"/></StackPanel>
                                 </UniformGrid>
                             </StackPanel>
                         </Border>
@@ -197,10 +201,10 @@
 
             <!-- ── 1. 기본정보 ── -->
             <TabItem Tag="basic">
-                <TabItem.Header><StackPanel Orientation="Horizontal"><TextBlock Text="📋 "/><TextBlock Text="기본정보"/></StackPanel></TabItem.Header>
+                <TabItem.Header><TextBlock Text="기본정보"/></TabItem.Header>
                 <DockPanel Background="White">
                     <Border Style="{StaticResource TabHint}">
-                        <TextBlock Text="생성 코드의 주석·프로젝트 메타·배포 게이트에 사용되는 식별 정보입니다." FontSize="12" Foreground="#1E40AF"/>
+                        <TextBlock Text="생성 코드의 주석·프로젝트 메타·배포 게이트에 사용되는 식별 정보입니다." FontSize="12" Foreground="{StaticResource TextBrush}"/>
                     </Border>
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel Margin="20,16" MaxWidth="760" HorizontalAlignment="Left">
@@ -224,7 +228,7 @@
                             </StackPanel>
 
                             <TextBlock Text="검증 상태 (배포 게이트)" Style="{StaticResource SectionTitle}" Margin="0,18,0,8"/>
-                            <Border Background="{StaticResource WarnSoftBrush}" BorderBrush="{StaticResource WarnBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
+                            <Border Background="{StaticResource WarnSoftBrush}" BorderBrush="{StaticResource WarnBorderBrush}" BorderThickness="1" CornerRadius="0" Padding="12,10" Margin="0,0,0,8">
                                 <StackPanel Orientation="Horizontal">
                                     <CheckBox x:Name="MetaVerified" VerticalAlignment="Center"
                                               ToolTip="실기 트래픽으로 문서를 검증했으면 체크 — 미체크 시 생성기가 배포 금지 경고"/>
@@ -254,10 +258,10 @@
 
             <!-- ── 2. Endpoints ── -->
             <TabItem Tag="endpoints">
-                <TabItem.Header><StackPanel Orientation="Horizontal"><TextBlock Text="→ "/><TextBlock Text="Endpoints"/></StackPanel></TabItem.Header>
+                <TabItem.Header><TextBlock Text="→ Endpoints"/></TabItem.Header>
                 <DockPanel Background="White">
                     <Border Style="{StaticResource TabHint}">
-                        <TextBlock Text="MW가 상대 시스템(ACS)으로 호출하는 REST API — Contracts/Endpoints.cs 상수로 생성됩니다." FontSize="12" Foreground="#1E40AF"/>
+                        <TextBlock Text="MW가 상대 시스템(ACS)으로 호출하는 REST API — Contracts/Endpoints.cs 상수로 생성됩니다." FontSize="12" Foreground="{StaticResource TextBrush}"/>
                     </Border>
                     <DockPanel Margin="10">
                         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
@@ -285,10 +289,10 @@
 
             <!-- ── 3. Callbacks ── -->
             <TabItem Tag="callbacks">
-                <TabItem.Header><StackPanel Orientation="Horizontal"><TextBlock Text="← "/><TextBlock Text="Callbacks"/></StackPanel></TabItem.Header>
+                <TabItem.Header><TextBlock Text="← Callbacks"/></TabItem.Header>
                 <DockPanel Background="White">
                     <Border Style="{StaticResource TabHint}">
-                        <TextBlock Text="상대 시스템이 MW로 보내는 HTTP 콜백 — MW가 서버 역할. 상대가 기대하는 성공 응답 형식 확인 필수." FontSize="12" Foreground="#1E40AF"/>
+                        <TextBlock Text="상대 시스템이 MW로 보내는 HTTP 콜백 — MW가 서버 역할. 상대가 기대하는 성공 응답 형식 확인 필수." FontSize="12" Foreground="{StaticResource TextBrush}"/>
                     </Border>
                     <DockPanel Margin="10">
                         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
@@ -312,10 +316,10 @@
 
             <!-- ── 4. 푸시채널 ── -->
             <TabItem Tag="push">
-                <TabItem.Header><StackPanel Orientation="Horizontal"><TextBlock Text="⚡ "/><TextBlock Text="푸시채널"/></StackPanel></TabItem.Header>
+                <TabItem.Header><TextBlock Text="푸시채널"/></TabItem.Header>
                 <DockPanel Background="White">
                     <Border Style="{StaticResource TabHint}">
-                        <TextBlock Text="WebSocket 구독 (실시간 푸시 수신) — requestPayload는 정의서 원문 그대로 (예: all_task)." FontSize="12" Foreground="#1E40AF"/>
+                        <TextBlock Text="WebSocket 구독 (실시간 푸시 수신) — requestPayload는 정의서 원문 그대로 (예: all_task)." FontSize="12" Foreground="{StaticResource TextBrush}"/>
                     </Border>
                     <DockPanel Margin="10">
                         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
@@ -338,10 +342,10 @@
 
             <!-- ── 5. 모델 ── -->
             <TabItem Tag="models">
-                <TabItem.Header><StackPanel Orientation="Horizontal"><TextBlock Text="🧩 "/><TextBlock Text="모델"/></StackPanel></TabItem.Header>
+                <TabItem.Header><TextBlock Text="모델"/></TabItem.Header>
                 <DockPanel Background="White">
                     <Border Style="{StaticResource TabHint}">
-                        <TextBlock Text="요청/응답 DTO 정의 — 왼쪽에서 모델을 선택하면 오른쪽에서 프로퍼티를 편집합니다 (마스터-디테일)." FontSize="12" Foreground="#1E40AF"/>
+                        <TextBlock Text="요청/응답 DTO 정의 — 왼쪽에서 모델을 선택하면 오른쪽에서 프로퍼티를 편집합니다 (마스터-디테일)." FontSize="12" Foreground="{StaticResource TextBrush}"/>
                     </Border>
                     <Grid Margin="10">
                         <Grid.ColumnDefinitions>
@@ -391,10 +395,10 @@
 
             <!-- ── 6. 열거형 ── -->
             <TabItem Tag="enums">
-                <TabItem.Header><StackPanel Orientation="Horizontal"><TextBlock Text="🔤 "/><TextBlock Text="열거형"/></StackPanel></TabItem.Header>
+                <TabItem.Header><TextBlock Text="열거형"/></TabItem.Header>
                 <DockPanel Background="White">
                     <Border Style="{StaticResource TabHint}">
-                        <TextBlock Text="정의서의 코드 값 목록 — const-string 클래스로 생성됩니다 (예: MissionType.MOVE.ToString())." FontSize="12" Foreground="#1E40AF"/>
+                        <TextBlock Text="정의서의 코드 값 목록 — const-string 클래스로 생성됩니다 (예: MissionType.MOVE.ToString())." FontSize="12" Foreground="{StaticResource TextBrush}"/>
                     </Border>
                     <Grid Margin="10">
                         <Grid.ColumnDefinitions>
@@ -435,10 +439,10 @@
 
             <!-- ── 7. 통신 파라미터 ── -->
             <TabItem Tag="timing">
-                <TabItem.Header><StackPanel Orientation="Horizontal"><TextBlock Text="⏱ "/><TextBlock Text="통신 파라미터"/></StackPanel></TabItem.Header>
+                <TabItem.Header><TextBlock Text="통신 파라미터"/></TabItem.Header>
                 <DockPanel Background="White">
                     <Border Style="{StaticResource TabHint}">
-                        <TextBlock Text="하트비트·재연결·폴링 파라미터 — 비우면 생성 코드의 기본값이 적용됩니다." FontSize="12" Foreground="#1E40AF"/>
+                        <TextBlock Text="하트비트·재연결·폴링 파라미터 — 비우면 생성 코드의 기본값이 적용됩니다." FontSize="12" Foreground="{StaticResource TextBrush}"/>
                     </Border>
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel Margin="20,16" MaxWidth="760" HorizontalAlignment="Left">

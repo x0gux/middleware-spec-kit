@@ -270,9 +270,9 @@ public partial class MainWindow : Window
         StatusText.Text = (updated.Count, kept.Count) switch
         {
             (0, 0) => $"{vendor} 프리셋 — 이미 모든 값이 최신입니다.",
-            (_, 0) => $"✅ {vendor} 프리셋 적용 — 채움/갱신: {string.Join(", ", updated)}",
+            (_, 0) => $"✓ {vendor} 프리셋 적용 — 채움/갱신: {string.Join(", ", updated)}",
             (0, _) => $"{vendor} 프리셋 — 직접 수정한 값은 유지함: {string.Join(", ", kept)}",
-            _      => $"✅ {vendor} 프리셋 적용 — 채움/갱신: {string.Join(", ", updated)} · 유지(직접 수정): {string.Join(", ", kept)}",
+            _      => $"✓ {vendor} 프리셋 적용 — 채움/갱신: {string.Join(", ", updated)} · 유지(직접 수정): {string.Join(", ", kept)}",
         };
         StatusText.Foreground = FindResource("SuccessBrush") as Brush ?? Brushes.Green;
     }
@@ -347,15 +347,15 @@ public partial class MainWindow : Window
         if (vr.IsValid)
         {
             StatusText.Text = vr.Warnings.Count == 0
-                ? "✅ 검증 통과 (오류 0 / 경고 0) — 코드 생성 가능"
-                : $"✅ 검증 통과 (오류 0 / 경고 {vr.Warnings.Count}) — 경고 확인 권장";
+                ? "✓ 검증 통과 (오류 0 / 경고 0) — 코드 생성 가능"
+                : $"✓ 검증 통과 (오류 0 / 경고 {vr.Warnings.Count}) — 경고 확인 권장";
             StatusText.Foreground = FindResource("SuccessBrush") as Brush ?? Brushes.Green;
             if (!silent && vr.Warnings.Count == 0)
-                IssuesList.Items.Add(MakeIssueItem("✓ 스펙 유효 — [⚙ 코드 생성...]으로 골격 코드를 만들 수 있습니다.", FindResource("SuccessBrush") as Brush));
+                IssuesList.Items.Add(MakeIssueItem("✓ 스펙 유효 — [코드 생성...]으로 골격 코드를 만들 수 있습니다.", FindResource("SuccessBrush") as Brush));
         }
         else
         {
-            StatusText.Text = $"❌ 검증 실패 — 오류 {vr.Errors.Count}개 (하단 목록 참고)";
+            StatusText.Text = $"✗ 검증 실패 — 오류 {vr.Errors.Count}개 (하단 목록 참고)";
             StatusText.Foreground = FindResource("ErrorBrush") as Brush ?? Brushes.Red;
         }
     }
@@ -383,7 +383,7 @@ public partial class MainWindow : Window
         var vr = SpecService.Validate(_spec);
         if (!vr.IsValid)
         {
-            MessageBox.Show($"검증 오류 {vr.Errors.Count}개를 먼저 해결하세요.\n[✔ 검증] 버튼(F5)으로 확인.",
+            MessageBox.Show($"검증 오류 {vr.Errors.Count}개를 먼저 해결하세요.\n[검증] 버튼(F5)으로 확인.",
                 "생성 중단", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
@@ -404,7 +404,7 @@ public partial class MainWindow : Window
             foreach (var w in result.Warnings) IssuesList.Items.Add(MakeIssueItem($"⚠ {w}", FindResource("WarnBrush") as Brush));
             foreach (var f in result.WrittenFiles) IssuesList.Items.Add(MakeIssueItem($"✓ {f}", FindResource("SuccessBrush") as Brush));
 
-            StatusText.Text = $"✅ 생성 완료: {result.FilesWritten}개 파일 → {dlg.SelectedPath}";
+            StatusText.Text = $"✓ 생성 완료: {result.FilesWritten}개 파일 → {dlg.SelectedPath}";
             StatusText.Foreground = FindResource("SuccessBrush") as Brush ?? Brushes.Green;
             ShowCounts(0, result.Warnings.Count, true);
             WarnChip.Visibility = result.Warnings.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -429,23 +429,23 @@ public partial class MainWindow : Window
         SetStep(2, hasContent,
             $"엔드포인트 {_spec.Endpoints.Count} · 콜백 {_spec.Callbacks.Count} · 푸시 {_spec.PushChannels.Count} · 모델 {_spec.Models.Count} · 열거형 {_spec.Enums.Count}");
         SetStep(3, _validatedOnce && _lastValidationPassed,
-            vr.Errors.Count > 0 ? $"❌ 오류 {vr.Errors.Count}개 — 수정 필요"
+            vr.Errors.Count > 0 ? $"✗ 오류 {vr.Errors.Count}개 — 수정 필요"
             : _validatedOnce && vr.Warnings.Count > 0 ? $"⚠ 통과 (경고 {vr.Warnings.Count}개)"
-            : _validatedOnce ? "✅ 통과 (오류 0 / 경고 0)"
-            : "아직 검증하지 않음 — [✔ 검증] 또는 F5");
+            : _validatedOnce ? "✓ 통과 (오류 0 / 경고 0)"
+            : "아직 검증하지 않음 — [검증] 또는 F5");
         SetStep(4, _lastGeneratedFiles > 0,
-            _lastGeneratedFiles > 0 ? $"마지막 생성: {_lastGeneratedFiles}개 파일" : "생성 이력 없음 — [⚙ 코드 생성...]");
+            _lastGeneratedFiles > 0 ? $"마지막 생성: {_lastGeneratedFiles}개 파일" : "생성 이력 없음 — [코드 생성...]");
         SetStep(5, _spec.Meta.SpecDocVerified,
             _spec.Meta.SpecDocVerified ? "실측 대조 완료" : "tools/frame-check.mjs — CHK 불일치는 FAIL (종료코드 1)");
         SetStep(6, _spec.Meta.SpecDocVerified,
-            _spec.Meta.SpecDocVerified ? "✅ 배포 허용 — specDocVerified=true" : "미체크 — 검증 전에는 배포 금지");
+            _spec.Meta.SpecDocVerified ? "✓ 배포 허용 — specDocVerified=true" : "미체크 — 검증 전에는 배포 금지");
 
         // 배포 게이트 카드
         if (_spec.Meta.SpecDocVerified)
         {
             OvGateCard.Background = FindResource("SuccessSoftBrush") as Brush;
             OvGateCard.BorderBrush = FindResource("SuccessBorderBrush") as Brush;
-            OvGateTitle.Text = "✅ 배포 게이트: 검증 완료";
+            OvGateTitle.Text = "✓ 배포 게이트: 검증 완료";
             OvGateTitle.Foreground = FindResource("SuccessBrush") as Brush;
             OvGateDetail.Text = "실기 트래픽으로 문서를 검증했습니다 — 배포 가능 상태입니다.";
         }
@@ -453,7 +453,7 @@ public partial class MainWindow : Window
         {
             OvGateCard.Background = FindResource("WarnSoftBrush") as Brush;
             OvGateCard.BorderBrush = FindResource("WarnBorderBrush") as Brush;
-            OvGateTitle.Text = "🚧 배포 게이트: 미검증";
+            OvGateTitle.Text = "배포 게이트: 미검증";
             OvGateTitle.Foreground = FindResource("WarnBrush") as Brush;
             OvGateDetail.Text = "실기 트래픽 검증 전에는 배포 금지 — MachineStatus LEN 사례처럼 문서가 틀릴 수 있습니다.";
         }

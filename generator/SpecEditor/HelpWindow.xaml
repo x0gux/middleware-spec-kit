@@ -3,7 +3,9 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="도움말 — Middleware Spec Editor"
         Height="680" Width="960"
-        WindowStartupLocation="CenterOwner">
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource PageBrush}"
+        FontFamily="{StaticResource AppFontFamily}">
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="210"/>
