@@ -6,6 +6,28 @@
 > 기반: `AxbisRobotics/Middleware_Library` 4개 벤더 브랜치(Dambach/Kuka/Omron/Tusk) 역분석.
 > 브랜치 간 공통 구조(헥사고날 아키텍처)가 템플릿 후보, 차이 부분이 스펙 항목이 됨.
 
+[![CI](https://github.com/x0gux/middleware-spec-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/x0gux/middleware-spec-kit/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+---
+
+## 품질 보증 (자동화)
+
+```bash
+# Node 도구 테스트 35건 — 의존성 0 (node:test)
+node --test tools/tests/*.test.mjs
+
+# 유효 예제 통과 + 실패 예제 6건이 반드시 거절되는지
+node tools/validate.mjs schema/middleware-spec.schema.json examples/tusk.middleware-spec.json examples/kuka.partial.middleware-spec.json
+
+# C# 테스트 36건 (xUnit — net8.0/net10.0)
+cd generator && dotnet test SpecGen.Core.Tests/SpecGen.Core.Tests.csproj
+```
+
+푸시·PR마다 GitHub Actions가 전부 실행합니다 (`.github/workflows/ci.yml`):
+Node 20/22 매트릭스 테스트, 유효/실패 예제 게이트, 실측 프레임 대조,
+.NET 빌드 + xUnit + CLI 스모크(Tusk 스펙 → 15개 파일).
+
 ---
 
 ## 디렉터리 구조
@@ -16,15 +38,18 @@ middleware-spec-kit/
 │   └── middleware-spec.schema.json   ← 스펙 정의 (JSON Schema draft 2020-12)
 ├── examples/
 │   ├── tusk.middleware-spec.json     ← Tusk ACS 전체 예제 (실제 코드에서 추출)
-│   └── kuka.partial.middleware-spec.json ← KUKA K-MReS 부분 예제 (mission 기반, 구조가 다른 벤더)
+│   ├── kuka.partial.middleware-spec.json ← KUKA K-MReS 부분 예제 (mission 기반, 구조가 다른 벤더)
+│   ├── invalid/                      ← 실패 예제 6건 (CI에서 "반드시 거절" 단정)
+│   └── captures/                     ← 실측 캡처 샘플 (MachineStatus LEN 사례 재현)
 ├── tools/
 │   ├── validate.mjs                  ← 의존성 없는 JSON 검증기 (Node 내장만 사용)
 │   ├── frame-check.mjs               ← 실측 캡처 프레임 vs 스펙 대조 검증기
-│   └── analyze-branches.mjs          ← 4벤더 브랜치 정규화 분석기
-├── examples/captures/                ← 실측 캡처 샘플 (MachineStatus LEN 사례 재현)
+│   ├── analyze-branches.mjs          ← 4벤더 브랜치 정규화 분석기
+│   └── tests/                        ← node:test 테스트 (검증기·디코드·CHK·종료코드 게이트)
 ├── generator/
-│   ├── MiddlewareSpecKit.sln
-│   ├── SpecGen.Core/                 ← 공유 라이브러리 (스펙 POCO·검증·Scriban 생성)
+│   ├── MiddlewareSpecKit.slnx
+│   ├── SpecGen.Core/                 ← 공유 라이브러리 (스펙 POCO·검증·Scriban 생성, net8.0/net10.0)
+│   ├── SpecGen.Core.Tests/           ← xUnit 테스트 (검증 규칙 표 + 템플릿 렌더)
 │   ├── SpecGen/                      ← CLI 생성기
 │   └── SpecEditor/                   ← WPF 스펙 편집기 (Windows)
 └── README.md
@@ -125,7 +150,7 @@ node tools/frame-check.mjs examples/tusk.middleware-spec.json "02 4D 0B 01 03 ED
 | 메시지 인식 | MSG_ID(msgIdOffset 기준) → 스펙 messages 매핑, 미정의 시 경고 |
 | 길이 (fixed) | 실측 총 길이 vs totalLength — 불일치 시 FAIL |
 | 길이 (computed) | LEN 기준 총 길이 일치 + **LEN vs 필드 정의 합계 교차 검증** |
-| CHK | xor/sum 검증 (crc16은 미지원 경고) |
+| CHK | xor/sum 검증 + crc16(CCITT-FALSE) 2바이트 대조 |
 | 필드 디코드 | 각 필드의 오프셋/타입으로 디코드 미리보기 (u8/u16/u32/ascii/bcd) |
 
 ### MachineStatus 사례 재현 — 도구가 잡아내는 것
@@ -207,8 +232,9 @@ cd generator/SpecGen
 dotnet run -- ../../examples/tusk.middleware-spec.json <출력디렉터리>
 ```
 
-템플릿 6종 (`generator/SpecGen/templates/`):
-`Endpoints.cs` · `ApiEnums.cs` · `ApiRequestModels.cs` · `ApiResponseModels.cs` · `Network.Json` · `schema.sql`
+템플릿 18종 — 기본 6종 + 채널 계열 12종, `generator/SpecGen.Core/Templates/`에 있으며
+어셈블리 임베디드 리소스로 로드됩니다:
+`Endpoints.cs` · `ApiEnums.cs` · `ApiRequestModels.cs` · `ApiResponseModels.cs` · `Network.Json` · `schema.sql` + MQTT/AMQP/OPC-UA/Modbus Port·Adapter·Client 12종
 
 ### 검증 결과 (tusk.middleware-spec.json 기준)
 
@@ -261,3 +287,10 @@ dotnet run -- ../../examples/tusk.middleware-spec.json <출력디렉터리>
 
 > 생성된 채널 파일은 Axbis의 `Core.Network` NuGet 패키지(이벤트 인자 타입 등)를 참조하므로
 > 그 환경에서 컴파일됨 — 스펙 킷 자체 빌드에는 불필요.
+
+---
+
+## 라이선스
+
+[MIT](LICENSE) — 벤더 실무 적용·수정·재배포에 제약이 없습니다.
+기여 방법은 [CONTRIBUTING.md](CONTRIBUTING.md), 변경 이력은 [CHANGELOG.md](CHANGELOG.md)를 참고하세요.
