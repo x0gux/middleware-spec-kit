@@ -70,4 +70,4 @@ jobs:
           cd generator/SpecGen
           dotnet run -c Release --no-build -- ../../examples/tusk.middleware-spec.json "$RUNNER_TEMP/specgen-out"
           test -f "$RUNNER_TEMP/specgen-out/Middleware/Shared/Contracts/Endpoints.cs"
-          echo "✓ 16개 파일 생성 확인 (기본 7 + 채널 9)"
+          echo "✓ 17개 파일 생성 확인 (기본 8 + 채널 9)"

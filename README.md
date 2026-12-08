@@ -238,9 +238,9 @@ cd generator/SpecGen
 dotnet run -- ../../examples/tusk.middleware-spec.json <출력디렉터리>
 ```
 
-템플릿 19종 — 기본 7종 + 채널 계열 12종, `generator/SpecGen.Core/Templates/`에 있으며
+템플릿 20종 — 기본 8종 + 채널 계열 12종, `generator/SpecGen.Core/Templates/`에 있으며
 어셈블리 임베디드 리소스로 로드됩니다:
-`Endpoints.cs` · `ApiEnums.cs` · `ApiRequestModels.cs` · `ApiResponseModels.cs` · `ProcessLogic.cs` · `Network.Json` · `schema.sql` + MQTT/AMQP/OPC-UA/Modbus Port·Adapter·Client 12종
+`Endpoints.cs` · `ApiEnums.cs` · `ApiRequestModels.cs` · `ApiResponseModels.cs` · `ProcessLogic.cs` · `Network.Json` · `schema.sql` · `README.generated.md` + MQTT/AMQP/OPC-UA/Modbus Port·Adapter·Client 12종
 
 ### 검증 결과 (tusk.middleware-spec.json 기준)
 
@@ -285,7 +285,7 @@ dotnet run -- ../../examples/tusk.middleware-spec.json <출력디렉터리>
 
 ### 검증 결과
 
-- Tusk 스펙 생성 16개 파일 (기본 7 + MQTT/OPC-UA/Modbus 9, AMQP 비활성→미생성 ✓)
+- Tusk 스펙 생성 17개 파일 (기본 8 + MQTT/OPC-UA/Modbus 9, AMQP 비활성→미생성 ✓)
 - **실제 Tusk 브랜치와 8/9 바이트 수준 완전일치**
   - MQTTClient 1개만 의도된 차이: 스펙의 clientId("TuskHMI")/토픽 주입
 - BOM 유무도 템플릿 원본 그대로 재현 (OPCUAAdapter만 BOM 보유 — 감지 후 재현)

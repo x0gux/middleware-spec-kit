@@ -14,10 +14,12 @@ namespace {{ spec.meta.rootNamespace }}
     {
         private readonly Core.Network.MQTT.MQTTClient mqttClient = new();
 
-        // 아래 상수는 스펙 channels.mqtt(clientId/defaultSubscribeTopic)에서 주입된 값입니다.
-        // 환경별로 달라져야 하면 Network.Json 설정 로딩으로 대체하세요.
+        // 아래 기본값은 스펙 channels.mqtt(clientId/defaultSubscribeTopic)에서 주입된 값입니다.
+        // 환경별로 달라져야 하면 주입 생성자 MQTTClient(clientId, defaultSubscribeTopic)를 사용하세요.
         private const string DefaultClientId = "{{ if spec.channels.mqtt.clientId }}{{ spec.channels.mqtt.clientId }}{{ else }}HMI{{ end }}";
         private const string DefaultSubscribeTopic = "{{ if spec.channels.mqtt.defaultSubscribeTopic }}{{ spec.channels.mqtt.defaultSubscribeTopic }}{{ else }}example/signal{{ end }}";
+        private readonly string clientId;
+        private readonly string defaultSubscribeTopic;
         private readonly Dictionary<string, int> topicSubscriptions = new();
 
         internal bool isActive { get => mqttClient.IsActive; }
@@ -35,10 +37,20 @@ namespace {{ spec.meta.rootNamespace }}
         internal event EventHandler<ExceptionEventArgs> MQTTErrorOccur;
 
         /// <summary>
-        /// MQTTClient 클래스 초기화
+        /// MQTTClient 클래스 초기화 — 스펙 기본값(ClientId/토픽) 사용
         /// </summary>
-        internal MQTTClient()
+        internal MQTTClient() : this(DefaultClientId, DefaultSubscribeTopic)
         {
+        }
+
+        /// <summary>
+        /// 설정 주입 생성자 — Network.Json 로더 등에서 환경별 값을 넣을 때 사용
+        /// </summary>
+        internal MQTTClient(string clientId, string defaultSubscribeTopic)
+        {
+            this.clientId = clientId;
+            this.defaultSubscribeTopic = defaultSubscribeTopic;
+
             mqttClient.Connected += MQTTClient_Connect;
             mqttClient.Disconnected += MQTTClient_Disconnect;
             mqttClient.ConnectionRefused += MQTTClient_ConnectionRefuse;
@@ -46,7 +58,7 @@ namespace {{ spec.meta.rootNamespace }}
             mqttClient.MessageReceived += MQTTClient_MessageReceive;
             mqttClient.ErrorOccurred += MQTTClient_ErrorOccur;
 
-            topicSubscriptions[DefaultSubscribeTopic] = 0;
+            topicSubscriptions[this.defaultSubscribeTopic] = 0;
         }
 
         /// <summary>
@@ -54,7 +66,7 @@ namespace {{ spec.meta.rootNamespace }}
         /// </summary>
         internal void ConnectToBroker(string ip, int port)
         {
-            mqttClient.Open(ip, port, DefaultClientId, string.Empty, string.Empty);
+            mqttClient.Open(ip, port, clientId, string.Empty, string.Empty);
         }
 
         /// <summary>

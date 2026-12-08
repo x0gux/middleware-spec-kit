@@ -5,7 +5,7 @@ namespace {{ spec.meta.rootNamespace }}
 {
     /// <summary>
     /// 공정 시나리오 뼈대 — 스펙에서 도출 가능한 부분(stateMapping 상태 스위치,
-    /// callbacks 진입점)만 생성합니다. 시나리오 본문은 수작업 구현 영역입니다.
+    /// 콜백/엔드포인트 진입점, 유형별 분기)만 생성합니다. 흐름 본문은 수작업 구현 영역입니다.
     /// </summary>
     public class ProcessLogic
     {
@@ -17,15 +17,25 @@ namespace {{ spec.meta.rootNamespace }}
         };
 
 {{ end }}{{ else }}        // stateMapping 미정의 — 스펙에 상태 매핑을 추가하면 MapXxxState 스위치가 생성됩니다.
-{{ end }}{{ for cb in callbackEntries }}        /// <summary>{{ cb.description }}</summary>
-        public async Task<string> On{{ cb.id }}Async({{ cb.requestModel }} request)
+{{ end }}{{ for ep in entryPoints }}        /// <summary>{{ if ep.kind == "endpoint" }}[MW→상대]{{ else }}[상대→MW]{{ end }} {{ ep.method }} {{ ep.path }}{{ if ep.description }} — {{ ep.description }}{{ end }}</summary>
+        public async Task{{ if ep.kind == "callback" }}<string>{{ end }} {{ if ep.kind == "callback" }}On{{ else }}Run{{ end }}{{ ep.id }}Async({{ if ep.requestModel }}{{ ep.requestModel }} request{{ end }})
         {
             // TODO: 공정 시나리오 구현 — 스펙 밖 영역(수작업)
-            await Task.CompletedTask;
-{{ if cb.successLiteral }}            // 기본값으로 스펙에 기록된 성공 응답을 반환 — 시나리오에 맞게 교체하세요
-            return {{ cb.successLiteral }};
+{{ for b in ep.enumBranches }}            switch (request.{{ b.propertyName }})
+            {
+{{ for v in b.values }}                case "{{ v }}":
+                    // TODO: {{ v }} 흐름 구현
+                    break;
+{{ end }}                default:
+                    break;
+            }
+
+{{ end }}            await Task.CompletedTask;
+{{ if ep.kind == "callback" }}{{ if ep.successLiteral }}            // 기본값으로 스펙에 기록된 성공 응답을 반환 — 시나리오에 맞게 교체하세요
+            return {{ ep.successLiteral }};
 {{ else }}            return string.Empty;
+{{ end }}{{ else }}            // 상대 호출: Endpoints.{{ ep.id }} 상수 경로 사용 (인프라 클라이언트로 전송)
 {{ end }}        }
-{{ end }}{{ if callbackEntries.size < 1 }}        // callbacks 미정의 — 콜백을 추가하면 OnXxxAsync 진입점 스텁이 생성됩니다.
+{{ end }}{{ if entryPoints.size < 1 }}        // endpoints/callbacks 미정의 — 추가하면 시나리오 진입점 스텁이 생성됩니다.
 {{ end }}    }
 }
