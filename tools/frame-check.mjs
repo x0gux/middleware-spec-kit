@@ -15,26 +15,29 @@
  *     예: node frame-check.mjs examples/tusk.middleware-spec.json capture1.hex capture2.hex
  *
  * 종료코드: 0=전부 통과(경고 포함), 1=FAIL 존재
+ *
+ * 테스트: node --test tools/tests/  (검증 로직은 전부 export된 순수 함수)
  */
 import { readFileSync, existsSync } from 'node:fs';
-
-const [, , specPath, ...inputs] = process.argv;
-if (!specPath || inputs.length === 0) {
-  console.error('사용법: node frame-check.mjs <spec.json> <hex문자열 | hex파일...>');
-  process.exit(2);
-}
+import { pathToFileURL } from 'node:url';
 
 // ── 스펙 로드 ────────────────────────────────────────────────
-const spec = JSON.parse(readFileSync(specPath, 'utf8'));
-const proto = spec.binaryProtocol;
-if (!proto) { console.error('스펙에 binaryProtocol 섹션이 없습니다.'); process.exit(2); }
-const F = proto.framing;
-const lengthOffset = F.lengthOffset ?? 2;
-const msgIdOffset = F.msgIdOffset ?? 4;
-const byId = new Map(proto.messages.map(m => [m.id, m]));
+/** 스펙 JSON → 검증 컨텍스트. CLI와 테스트가 공유한다. */
+export function loadSpec(json) {
+  const proto = json.binaryProtocol;
+  if (!proto) throw new Error('스펙에 binaryProtocol 섹션이 없습니다.');
+  const F = proto.framing;
+  return {
+    proto,
+    framing: F,
+    lengthOffset: F.lengthOffset ?? 2,
+    msgIdOffset: F.msgIdOffset ?? 4,
+    byId: new Map(proto.messages.map(m => [m.id, m])),
+  };
+}
 
 // ── hex 파싱 (문자열이면 1프레임, 파일이면 줄당 1프레임) ────
-function parseFrames(input) {
+export function parseFrames(input) {
   const text = existsSync(input) ? readFileSync(input, 'utf8') : input;
   const label = existsSync(input) ? input : '(인자 hex)';
   return text.split('\n')
@@ -48,8 +51,20 @@ function parseFrames(input) {
     }));
 }
 
+// ── crc16 (CCITT-FALSE: poly 0x1021, init 0xFFFF) ───────────
+/** 표준 검증 벡터: crc16ccitt('123456789') === 0x29B1 */
+export function crc16(bytes, init = 0xFFFF) {
+  let crc = init;
+  for (const byte of bytes) {
+    crc ^= byte << 8;
+    for (let i = 0; i < 8; i++)
+      crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) & 0xFFFF : (crc << 1) & 0xFFFF;
+  }
+  return crc >>> 0;
+}
+
 // ── 필드 디코드 ──────────────────────────────────────────────
-function decodeField(b, f, bigEndian) {
+export function decodeField(b, f, bigEndian) {
   const slice = b.slice(f.offset, f.offset + f.length);
   switch (f.type) {
     case 'u8':  return String(slice[0]);
@@ -63,7 +78,10 @@ function decodeField(b, f, bigEndian) {
   }
 }
 
-function calcChk(b) {
+// ── CHK 계산 ────────────────────────────────────────────────
+export function calcChk(b, framing) {
+  const F = framing;
+  const lengthOffset = F.lengthOffset ?? 2;
   const range = (F.chkRange ?? 'TYPE..DATA').toUpperCase();
   let start = 1, end = b.length - 3;               // 기본: TYPE..마지막 DATA (CHK/ETX 제외)
   if (range.startsWith('STX')) start = 0;
@@ -74,7 +92,8 @@ function calcChk(b) {
 }
 
 // ── 프레임 1개 검증 ─────────────────────────────────────────
-function checkFrame(fr) {
+export function checkFrame(fr, ctx) {
+  const { framing: F, lengthOffset, msgIdOffset, byId } = ctx;
   const out = { findings: [], fail: 0, warn: 0 };
   const ok   = m => out.findings.push(`  ✓ ${m}`);
   const bad  = m => { out.findings.push(`  ✗ ${m}`); out.fail++; };
@@ -133,10 +152,15 @@ function checkFrame(fr) {
 
   // 5) CHK
   if (F.chkAlgorithm === 'crc16') {
-    warn('crc16 검증은 미지원 — 수동 확인 필요');
+    // crc16/CCITT-FALSE — CHK 2바이트(마지막 ETX 바로 앞)를 endianness에 따라 대조
+    const expect = crc16(b.slice(0, b.length - 3)); // CHK 2바이트 + ETX 1바이트 직전까지 (STX..DATA)
+    const lo = b[b.length - 3], hi = b[b.length - 2];
+    const actual = bigEndian ? (lo << 8) | hi : (hi << 8) | lo;
+    if (actual !== expect) bad(`CHK(crc16) 불일치 — 프레임 ${hex(actual)}, 계산 ${hex(expect)} (CCITT-FALSE)`);
+    else ok(`CHK(crc16) ${hex(actual)} 일치 (CCITT-FALSE, 범위 STX..DATA)`);
   } else {
     const actual = b[b.length - 2];
-    const expect = calcChk(b);
+    const expect = calcChk(b, F);
     if (actual !== expect) bad(`CHK 불일치 — 프레임 ${hex(actual)}, 계산 ${hex(expect)} (${F.chkAlgorithm ?? 'xor'})`);
     else ok(`CHK ${hex(actual)} 일치 (${F.chkAlgorithm ?? 'xor'}, 범위 ${F.chkRange ?? 'TYPE..DATA'})`);
   }
@@ -153,29 +177,42 @@ function checkFrame(fr) {
   return out;
 }
 
-// ── 실행 ────────────────────────────────────────────────────
-const frames = inputs.flatMap(parseFrames);
-if (frames.length === 0) { console.error('검증할 프레임이 없습니다.'); process.exit(2); }
+// ── 실행 (직접 실행될 때만 — 테스트 import 시에는 건너뜀) ──
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 
-let totalFail = 0, totalWarn = 0, totalOk = 0;
-console.log(`스펙: ${specPath} — ${proto.messages.length}개 메시지, CHK=${F.chkAlgorithm ?? 'xor'}, ${F.endianness ?? 'big'}-endian\n`);
+if (isMain) {
+  const [, , specPath, ...inputs] = process.argv;
+  if (!specPath || inputs.length === 0) {
+    console.error('사용법: node frame-check.mjs <spec.json> <hex문자열 | hex파일...>');
+    process.exit(2);
+  }
 
-for (const fr of frames) {
-  if (fr.bytes.length === 0) continue;
-  const r = checkFrame(fr);
-  totalFail += r.fail; totalWarn += r.warn;
-  if (r.fail === 0) totalOk++;
-  const verdict = r.fail > 0 ? '❌ FAIL' : r.warn > 0 ? '⚠️  WARN' : '✅ PASS';
-  console.log(`${verdict}  ${fr.label}${fr.label === '(인자 hex)' ? '' : ':' + fr.line.slice(0, 60) + (fr.line.length > 60 ? '…' : '')}`);
-  console.log(r.findings.join('\n'));
-  console.log('');
+  const spec = JSON.parse(readFileSync(specPath, 'utf8'));
+  const ctx = loadSpec(spec);
+
+  const frames = inputs.flatMap(parseFrames);
+  if (frames.length === 0) { console.error('검증할 프레임이 없습니다.'); process.exit(2); }
+
+  let totalFail = 0, totalWarn = 0, totalOk = 0;
+  console.log(`스펙: ${specPath} — ${ctx.proto.messages.length}개 메시지, CHK=${ctx.framing.chkAlgorithm ?? 'xor'}, ${ctx.framing.endianness ?? 'big'}-endian\n`);
+
+  for (const fr of frames) {
+    if (fr.bytes.length === 0) continue;
+    const r = checkFrame(fr, ctx);
+    totalFail += r.fail; totalWarn += r.warn;
+    if (r.fail === 0) totalOk++;
+    const verdict = r.fail > 0 ? '❌ FAIL' : r.warn > 0 ? '⚠️  WARN' : '✅ PASS';
+    console.log(`${verdict}  ${fr.label}${fr.label === '(인자 hex)' ? '' : ':' + fr.line.slice(0, 60) + (fr.line.length > 60 ? '…' : '')}`);
+    console.log(r.findings.join('\n'));
+    console.log('');
+  }
+
+  console.log('─'.repeat(60));
+  console.log(`결과: ${frames.length}개 프레임 — PASS ${totalOk} / WARN+ ${totalWarn}건 / FAIL ${totalFail}건`);
+  if (totalFail === 0) {
+    console.log(totalWarn === 0
+      ? '✅ 스펙 문서가 실측과 일치합니다 — specDocVerified=true 갱신 근거 충족.'
+      : '⚠️  경고가 있습니다 — 위 내용을 스펙에 반영한 뒤 specDocVerified=true로 갱신하세요.');
+  }
+  process.exit(totalFail > 0 ? 1 : 0);
 }
-
-console.log('─'.repeat(60));
-console.log(`결과: ${frames.length}개 프레임 — PASS ${totalOk} / WARN+ ${totalWarn}건 / FAIL ${totalFail}건`);
-if (totalFail === 0) {
-  console.log(totalWarn === 0
-    ? '✅ 스펙 문서가 실측과 일치합니다 — specDocVerified=true 갱신 근거 충족.'
-    : '⚠️  경고가 있습니다 — 위 내용을 스펙에 반영한 뒤 specDocVerified=true로 갱신하세요.');
-}
-process.exit(totalFail > 0 ? 1 : 0);
