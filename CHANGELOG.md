@@ -1,0 +1,40 @@
+# Changelog
+
+이 프로젝트의 주요 변경 사항. 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/)를 따르고,
+버전은 [SemVer](https://semver.org/lang/ko/)를 따릅니다.
+
+## [Unreleased]
+
+### 추가
+
+- Node 도구 테스트 35건 (`node:test` — 검증기·프레임 디코드·CHK·CLI 종료코드 게이트)
+- C# 테스트 36건 (xUnit — SpecService 규칙 표, 템플릿 렌더, 라운드트립)
+- GitHub Actions CI (Node 20/22 매트릭스 + .NET 빌드/테스트 + CLI 스모크)
+- 실패 예제 6건 (`examples/invalid/`) — 식별자·enum·필수·타입·additionalProperties·포트 형식 위반
+- `validate.mjs` — 미지원 키워드 경고(조용한 검증 누락 방지) + anyOf/oneOf/allOf/minLength/maxLength/const 등 지원 확장
+- `frame-check.mjs` — crc16(CCITT-FALSE) CHK 검증 지원
+- MIT 라이선스, CONTRIBUTING.md, CHANGELOG.md, .editorconfig
+- SpecEditor: 개요(대시보드) 탭, 단계별 워크플로 표시, 상태 표시줄·수정 표시, 단축키(Ctrl+S/O, F5), 테마 정비
+
+### 수정
+
+- **frame-check.mjs u32 little-endian 디코드 버그** — `slice[3]` 중복 사용으로 LE u32 값이 항상 틀리던 문제
+  ([01 02 03 04]가 0x04040404로 디코드됨 → 0x04030201로 수정, 회귀 테스트 추가)
+- README 불일치 2건 — `MiddlewareSpecKit.sln` → `slnx`, 템플릿 경로 → `generator/SpecGen.Core/Templates/`
+- SpecService 포트 형식 규칙을 스키마(portOrRef anyOf)와 정렬 — 숫자 문자열 "8080" 더 이상 허용 안 함
+
+### 변경
+
+- SpecGen.Core를 `net8.0;net10.0` 멀티타깃으로 전환 (구형 SDK 접근성, SpecEditor는 net10.0-windows 유지)
+
+## [0.1.0] - 2026-12-07
+
+### 추가
+
+- 1단계 — 미들웨어 스펙 스키마 (JSON Schema draft 2020-12, $defs 16개) + 유효 예제 2건 + 의존성 0 검증기
+- 2단계 — 4벤더 브랜치 정규화 분석기 (`tools/analyze-branches.mjs`)
+- 3단계 — SpecGen.Core 공유 라이브러리 (스펙 POCO·검증·Scriban 렌더) + CLI 생성기
+- 4단계 — WPF 스펙 편집기 (SpecEditor)
+- 5단계 — 채널 계열 템플릿 12종 (MQTT/AMQP/OPC-UA/Modbus Port/Adapter/Client)
+- 5단계 — 실측 프레임 검증 도구 (`tools/frame-check.mjs`) + 실측 캡처 샘플
+- 편집기 도움말 (F1 / ❓ 버튼 — 탭별 주제)

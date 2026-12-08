@@ -1,0 +1,28 @@
+# 에디터 공통 설정 — 템플릿 BOM 유무 재현(OPCUAAdapter) 등 바이트 수준 일관성을 유지하기 위한 최소 규칙
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.{cs,csx}]
+indent_size = 4
+
+[*.{scriban,sql}]
+indent_size = 4
+
+[*.{csproj,props,targets,xml,xaml,resx}]
+indent_size = 2
+
+[*.json]
+indent_size = 2
+
+[*.yml]
+indent_size = 2
