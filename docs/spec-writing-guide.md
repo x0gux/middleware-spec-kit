@@ -268,6 +268,38 @@ cd generator/SpecGen && dotnet run -- ../../examples/tutorial.middleware-spec.js
 node tools/frame-check.mjs examples/tutorial.middleware-spec.json examples/captures/samplebot-tutorial.hex
 ```
 
+### ③ 코드 생성 — 무엇이 어디에 생기나
+
+생성기는 **스펙에 정의된 것만** 만듭니다. 튜토리얼 스펙(mqtt+opcua 활성)의 출력 트리:
+
+```
+출력폴더/
+├── Database/schema.sql                              ← 항상 (persistence)
+├── Desktop/Files/Network.Json                       ← 항상 (channels/timing 바인딩)
+└── Middleware/
+    ├── Shared/Contracts/                            ← 항상 (endpoints/models/enums)
+    │   ├── Endpoints.cs · ApiEnums.cs
+    │   └── ApiRequestModels.cs · ApiResponseModels.cs
+    ├── Application/Ports/IOT/IMQTTPort.cs           ← mqtt 활성 → 3종
+    ├── Application/Ports/Plc/IOpcuaPort.cs          ← opcua 활성 → 3종
+    ├── Communication/Adapters/.../MQTTAdapter.cs · OPCUAAdapter.cs
+    └── Communication/Infrastructure/.../MQTTClient.cs · OPCUAClient.cs
+```
+
+| 생성물 | 조건 |
+|---|---|
+| `Shared/Contracts/` 4종 + `Network.Json` + `schema.sql` | **항상 생성 (기본 6종)** |
+| 채널 3종 (Port/Adapter/Client) | `channels.mqtt/amqp/opcua/modbus`의 `enabled: true`일 때만 |
+
+> 💡 **Middleware 아래에 Shared만 생겼다면?** 채널이 전부 비활성이라는 뜻입니다.
+> 편집기로 새로 만든 스펙은 `channels` 섹션이 없어 기본 6종만 생성됩니다.
+> 채널 파일이 필요하면 스펙 JSON의 `channels`에서 `enabled: true`로 설정하세요
+> (튜토리얼 스펙을 복사해서 시작하는 것이 가장 빠릅니다).
+>
+> ⚠️ 생성물은 빌드 가능한 완전한 솔루션이 아니라 **스펙에서 도출 가능한 코드 뼈대**입니다.
+> csproj/DI 등록/호스트/ProcessLogic 등은 Middleware_Library 템플릿(또는 수작업) 영역 —
+> README의 "스펙 섹션 ↔ 생성 대상 매핑" 표의 자동화율을 참고하세요.
+
 ## 10. 자주 나는 오류와 해결
 
 | 오류 메시지 | 해결 |
