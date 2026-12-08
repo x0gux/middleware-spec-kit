@@ -75,12 +75,12 @@ middleware-spec-kit/
 | `pushChannels[]` | WebSocket 구독 요청 페이로드 상수 | 100% |
 | `callbacks[]` | `Communication/Infrastructure/**/Listener` 라우팅 | ~80% |
 | `binaryProtocol` | 파서/빌더 프레임 코드 (ECS 스타일) | ~70% |
-| `stateMapping[]` | `MapTaskState()` 스위치식 | 100% |
+| `stateMapping[]` | `Application/ProcessLogic.cs` — MapXxxState 스위치 + 콜백 진입점 스텁 | 100% (시나리오 본문 수작업) |
 | `identifierMapping` | NodeCodeResolver / 매핑 테이블 | ~80% |
 | `timing` | 하트비트/재연결/폴링 파라미터 기본값 | 100% |
 | `persistence` | `Database/schema.sql`, DbContext | ~90% |
 | `ui` | Desktop 프로젝트 (페이지 템플릿 선택) | ~95% |
-| (스펙 밖) | `Application/ProcessLogic.cs` — 공정 시나리오 | **수작업** |
+| (스펙 밖) | `Application/ProcessLogic.cs` 시나리오 본문 | **수작업** (뼈대·스위치는 자동) |
 
 ---
 
@@ -238,9 +238,9 @@ cd generator/SpecGen
 dotnet run -- ../../examples/tusk.middleware-spec.json <출력디렉터리>
 ```
 
-템플릿 18종 — 기본 6종 + 채널 계열 12종, `generator/SpecGen.Core/Templates/`에 있으며
+템플릿 19종 — 기본 7종 + 채널 계열 12종, `generator/SpecGen.Core/Templates/`에 있으며
 어셈블리 임베디드 리소스로 로드됩니다:
-`Endpoints.cs` · `ApiEnums.cs` · `ApiRequestModels.cs` · `ApiResponseModels.cs` · `Network.Json` · `schema.sql` + MQTT/AMQP/OPC-UA/Modbus Port·Adapter·Client 12종
+`Endpoints.cs` · `ApiEnums.cs` · `ApiRequestModels.cs` · `ApiResponseModels.cs` · `ProcessLogic.cs` · `Network.Json` · `schema.sql` + MQTT/AMQP/OPC-UA/Modbus Port·Adapter·Client 12종
 
 ### 검증 결과 (tusk.middleware-spec.json 기준)
 
@@ -285,7 +285,7 @@ dotnet run -- ../../examples/tusk.middleware-spec.json <출력디렉터리>
 
 ### 검증 결과
 
-- Tusk 스펙 생성 15개 파일 (기본 6 + MQTT/OPC-UA/Modbus 9, AMQP 비활성→미생성 ✓)
+- Tusk 스펙 생성 16개 파일 (기본 7 + MQTT/OPC-UA/Modbus 9, AMQP 비활성→미생성 ✓)
 - **실제 Tusk 브랜치와 8/9 바이트 수준 완전일치**
   - MQTTClient 1개만 의도된 차이: 스펙의 clientId("TuskHMI")/토픽 주입
 - BOM 유무도 템플릿 원본 그대로 재현 (OPCUAAdapter만 BOM 보유 — 감지 후 재현)

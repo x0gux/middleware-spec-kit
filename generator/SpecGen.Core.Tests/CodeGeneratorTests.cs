@@ -35,6 +35,21 @@ public class CodeGeneratorTests : IDisposable
         [
             new EndpointDef { Id = "CreateTask", Group = "task", Method = "POST", Path = "/rpc/task/create", ResponseModel = "TaskInfo" },
         ],
+        Callbacks =
+        [
+            new CallbackDef
+            {
+                Id = "FeedbackTask", Method = "POST", Path = "/callback/feedback",
+                RequestModel = "TaskInfo", Description = "작업 결과 콜백",
+                SuccessResponse = new Dictionary<string, object?> { ["code"] = 200, ["msg"] = "success" },
+            },
+        ],
+        StateMapping =
+        [
+            new StateMap { Entity = "task", From = "RUNNING", To = "Running" },
+            new StateMap { Entity = "task", From = "DONE", To = "Completed" },
+            new StateMap { Entity = "task", From = "*", To = "Unknown" },
+        ],
         Models =
         [
             new ModelDef
@@ -60,13 +75,33 @@ public class CodeGeneratorTests : IDisposable
     {
         var result = CodeGenerator.Generate(Spec(mqttEnabled: false), _outDir);
 
-        Assert.Equal(6, result.FilesWritten); // 기본 6종
+        Assert.Equal(7, result.FilesWritten); // 기본 7종 (Contracts 4 + ProcessLogic + Network.Json + schema.sql)
         Assert.Contains(result.WrittenFiles, f => f == "Middleware/Shared/Contracts/Endpoints.cs");
 
         var endpoints = File.ReadAllText(Path.Combine(_outDir, "Middleware/Shared/Contracts/Endpoints.cs"));
         Assert.Contains("Acme.TestMW", endpoints);      // 루트 네임스페이스 주입
         Assert.Contains("CreateTask", endpoints);        // 상수명
         Assert.Contains("/rpc/task/create", endpoints);  // 경로
+    }
+
+    [Fact]
+    public void Generates_ProcessLogic_WithStateSwitch_AndCallbackStub()
+    {
+        CodeGenerator.Generate(Spec(mqttEnabled: false), _outDir);
+
+        var logic = File.ReadAllText(Path.Combine(_outDir, "Middleware/Application/ProcessLogic.cs"));
+
+        // stateMapping → 상태 스위치 (폴백 '*'는 default arm으로)
+        Assert.Contains("public static string MapTaskState(string from) => from switch", logic);
+        Assert.Contains("\"RUNNING\" => \"Running\"", logic);
+        Assert.Contains("\"DONE\" => \"Completed\"", logic);
+        Assert.Contains("_ => \"Unknown\"", logic);
+
+        // callbacks → 진입점 스텁 + 기록된 성공 응답
+        Assert.Contains("public async Task<string> OnFeedbackTaskAsync(TaskInfo request)", logic);
+        Assert.Contains("code=200 msg=success", logic);
+        Assert.Contains("TODO: 공정 시나리오 구현", logic);
+
     }
 
     [Fact]
@@ -96,7 +131,7 @@ public class CodeGeneratorTests : IDisposable
     {
         var result = CodeGenerator.Generate(Spec(mqttEnabled: true), _outDir);
 
-        Assert.Equal(9, result.FilesWritten); // 기본 6 + MQTT 3
+        Assert.Equal(10, result.FilesWritten); // 기본 7 + MQTT 3
         Assert.Contains(result.WrittenFiles, f => f == "Middleware/Application/Ports/IOT/IMQTTPort.cs");
         Assert.Contains(result.WrittenFiles, f => f == "Middleware/Communication/Adapters/IOT/MQTTAdapter.cs");
         Assert.Contains(result.WrittenFiles, f => f == "Middleware/Communication/Infrastructure/IOT/MQTTClient.cs");
@@ -111,7 +146,7 @@ public class CodeGeneratorTests : IDisposable
     {
         var result = CodeGenerator.Generate(Spec(mqttEnabled: false, amqpEnabled: false), _outDir);
 
-        Assert.Equal(6, result.FilesWritten); // 채널 템플릿 미생성
+        Assert.Equal(7, result.FilesWritten); // 기본 7종 — 채널 템플릿 미생성
         Assert.DoesNotContain(result.WrittenFiles, f => f.Contains("MQTT"));
         Assert.DoesNotContain(result.WrittenFiles, f => f.Contains("AMQP"));
     }

@@ -250,7 +250,7 @@ StatusReport 필드 (fixed, totalLength 17): `state` @6 u8 · `unitId` @7 len4 a
 ```
 ① 스펙 작성       ← 이 가이드 + 편집기 (탭별로 문서 내용을 옮겨 적기)
 ② [검증] F5      ← 오류(✗)를 모두 제거. 경고(⚠)는 확인 권장
-③ [⚙ 코드 생성]  ← 검증 통과 시에만 가능. SampleBot 예제는 12개 파일 생성
+③ [⚙ 코드 생성]  ← 검증 통과 시에만 가능. SampleBot 예제는 13개 파일 생성
 ④ 실측 대조      ← node tools/frame-check.mjs <스펙> <캡처.hex> — FAIL 없어야
 ⑤ 실기 검증 체크  ← 기본정보 탭 '실기 검증 완료' 체크 → 배포 허용
 ```
@@ -280,6 +280,7 @@ node tools/frame-check.mjs examples/tutorial.middleware-spec.json examples/captu
     ├── Shared/Contracts/                            ← 항상 (endpoints/models/enums)
     │   ├── Endpoints.cs · ApiEnums.cs
     │   └── ApiRequestModels.cs · ApiResponseModels.cs
+    ├── Application/ProcessLogic.cs                  ← 항상 (stateMapping 스위치 + 콜백 진입점 스텁)
     ├── Application/Ports/IOT/IMQTTPort.cs           ← mqtt 활성 → 3종
     ├── Application/Ports/Plc/IOpcuaPort.cs          ← opcua 활성 → 3종
     ├── Communication/Adapters/.../MQTTAdapter.cs · OPCUAAdapter.cs
@@ -288,16 +289,23 @@ node tools/frame-check.mjs examples/tutorial.middleware-spec.json examples/captu
 
 | 생성물 | 조건 |
 |---|---|
-| `Shared/Contracts/` 4종 + `Network.Json` + `schema.sql` | **항상 생성 (기본 6종)** |
+| `Shared/Contracts/` 4종 + `Application/ProcessLogic.cs` + `Network.Json` + `schema.sql` | **항상 생성 (기본 7종)** |
 | 채널 3종 (Port/Adapter/Client) | `channels.mqtt/amqp/opcua/modbus`의 `enabled: true`일 때만 |
 
+ProcessLogic.cs에는 stateMapping이 `MapXxxState()` 스위치로, callbacks가
+`OnXxxAsync()` 진입점 스텁으로 생성됩니다 (시나리오 본문은 TODO — 수작업 영역).
+
 > 💡 **Middleware 아래에 Shared만 생겼다면?** 채널이 전부 비활성이라는 뜻입니다.
-> 편집기로 새로 만든 스펙은 `channels` 섹션이 없어 기본 6종만 생성됩니다.
+> 편집기로 새로 만든 스펙은 `channels` 섹션이 없어 기본 7종만 생성됩니다.
 > 채널 파일이 필요하면 스펙 JSON의 `channels`에서 `enabled: true`로 설정하세요
 > (튜토리얼 스펙을 복사해서 시작하는 것이 가장 빠릅니다).
 >
+> 💡 **Properties/ 폴더는 생성하지 않습니다** — AssemblyInfo·launchSettings 같은
+> 프로젝트 인프라는 스펙과 무관하며, SDK 스타일 프로젝트는 AssemblyInfo를 자동
+> 생성하므로 직접 넣으면 중복 속성 빌드 오류가 납니다. 템플릿 솔루션의 소유 영역입니다.
+>
 > ⚠️ 생성물은 빌드 가능한 완전한 솔루션이 아니라 **스펙에서 도출 가능한 코드 뼈대**입니다.
-> csproj/DI 등록/호스트/ProcessLogic 등은 Middleware_Library 템플릿(또는 수작업) 영역 —
+> csproj/DI 등록/호스트 등은 Middleware_Library 템플릿(또는 수작업) 영역 —
 > README의 "스펙 섹션 ↔ 생성 대상 매핑" 표의 자동화율을 참고하세요.
 
 ## 10. 자주 나는 오류와 해결

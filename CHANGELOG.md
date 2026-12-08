@@ -20,7 +20,12 @@
 - SpecEditor: 고정값 필드 드롭다운 편집 — 엔드포인트 그룹/메서드, 콜백 메서드, 모델 종류, 프로퍼티 타입/항목타입
 - 스펙 작성 가이드 (`docs/spec-writing-guide.md`) — 가상 벤더 SampleBot을 탭별로 따라 만드는 예시 문서
 - 튜토리얼 완전 예제 (`examples/tutorial.middleware-spec.json`) — 스키마의 모든 필드를 포함,
-  검증기 통과 + 코드 12개 파일 생성 + 실측 프레임 대조 PASS 확인, 캡처 샘플(`samplebot-tutorial.hex`) 동반
+  검증기 통과 + 코드 13개 파일 생성 + 실측 프레임 대조 PASS 확인, 캡처 샘플(`samplebot-tutorial.hex`) 동반
+- `Application/ProcessLogic.cs` 스캐폴딩 생성 (기본 템플릿 6종 → 7종) —
+  stateMapping을 엔터티별 `MapXxxState()` 스위치로, callbacks를 `OnXxxAsync()` 진입점
+  스텁(기록된 성공 응답 주석 포함)으로 생성. 시나리오 본문은 수작업 영역
+- Properties/(AssemblyInfo·launchSettings)는 의도적으로 미생성 — SDK 프로젝트
+  AssemblyInfo 자동 생성과의 중복 충돌 방지 (가이드에 사유 기록)
 
 ### 수정
 

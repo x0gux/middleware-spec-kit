@@ -1,0 +1,30 @@
+using System;
+using System.Threading.Tasks;
+
+namespace {{ spec.meta.rootNamespace }}
+{
+    /// <summary>
+    /// 공정 시나리오 뼈대 — 스펙에서 도출 가능한 부분(stateMapping 상태 스위치,
+    /// callbacks 진입점)만 생성합니다. 시나리오 본문은 수작업 구현 영역입니다.
+    /// </summary>
+    public class ProcessLogic
+    {
+{{ if stateGroups && stateGroups.size > 0 }}{{ for g in stateGroups }}        /// <summary>{{ g.entity }} 상태 매핑 — stateMapping에서 생성 (MapTaskState 역할)</summary>
+        public static string Map{{ g.entity | string.capitalize }}State(string from) => from switch
+        {
+{{ for m in g.named }}            "{{ m.from }}" => "{{ m.to }}",
+{{ end }}{{ if g.fallback }}            _ => "{{ g.fallback }}"{{ else }}            _ => from{{ end }}
+        };
+
+{{ end }}{{ else }}        // stateMapping 미정의 — 스펙에 상태 매핑을 추가하면 MapXxxState 스위치가 생성됩니다.
+{{ end }}{{ for cb in spec.callbacks }}        /// <summary>{{ cb.description }}</summary>
+        public async Task<string> On{{ cb.id }}Async({{ cb.requestModel }} request)
+        {
+            // TODO: 공정 시나리오 구현 — 스펙 밖 영역(수작업)
+{{ if cb.successResponse }}            // 스펙 기록 성공 응답: {{ for kv in cb.successResponse }}{{ kv.key }}={{ kv.value }} {{ end }}
+{{ end }}            await Task.CompletedTask;
+            return string.Empty;
+        }
+{{ end }}{{ if spec.callbacks.size < 1 }}        // callbacks 미정의 — 콜백을 추가하면 OnXxxAsync 진입점 스텁이 생성됩니다.
+{{ end }}    }
+}

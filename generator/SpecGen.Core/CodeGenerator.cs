@@ -15,6 +15,7 @@ public static class CodeGenerator
         ("ApiEnums.scriban",          "Middleware/Shared/Contracts/ApiEnums.cs"),
         ("ApiRequestModels.scriban",  "Middleware/Shared/Contracts/ApiRequestModels.cs"),
         ("ApiResponseModels.scriban", "Middleware/Shared/Contracts/ApiResponseModels.cs"),
+        ("ProcessLogic.scriban",      "Middleware/Application/ProcessLogic.cs"),
         ("Network.Json.scriban",      "Desktop/Files/Network.Json"),
         ("schema.sql.scriban",        "Database/schema.sql"),
     ];
@@ -91,6 +92,7 @@ public static class CodeGenerator
         var asm = Assembly.GetExecutingAssembly();
         var ctx = new TemplateContext { MemberRenamer = CamelCase };
         var globals = new ScriptObject { ["spec"] = spec, ["net"] = net };
+        globals.Add("stateGroups", BuildStateSwitchGroups(spec));
         globals.Import("cstype", new Func<PropertyDef, string>(CsType));
         globals.Import("csdefault", new Func<PropertyDef, string>(CsDefault));
         ctx.PushGlobal(globals);
@@ -119,6 +121,26 @@ public static class CodeGenerator
 
         return result;
     }
+
+    /// <summary>stateMapping을 엔터티별 스위치 그룹으로 묶음 — ProcessLogic 템플릿용 (Scriban 그룹핑 대신 C#에서 수행).</summary>
+    public sealed class StateSwitchGroup
+    {
+        public string Entity { get; init; } = "task";
+        public List<StateMap> Named { get; init; } = [];
+        public string? Fallback { get; init; }
+    }
+
+    private static List<StateSwitchGroup> BuildStateSwitchGroups(MiddlewareSpec spec) =>
+    [
+        .. spec.StateMapping
+            .GroupBy(s => string.IsNullOrWhiteSpace(s.Entity) ? "task" : s.Entity)
+            .Select(g => new StateSwitchGroup
+            {
+                Entity = g.Key,
+                Named = [.. g.Where(s => s.From != "*")],
+                Fallback = g.FirstOrDefault(s => s.From == "*")?.To,
+            }),
+    ];
 
     // ── {key} 참조 해석 — 포트 참조는 0, 호스트 참조는 "" (실행 시 Network.Json에서 읽음) ──
     private static object? HostOf(string? host) =>
