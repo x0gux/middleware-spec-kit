@@ -15,6 +15,7 @@ using Brush = System.Windows.Media.Brush;
 using Brushes = System.Windows.Media.Brushes;
 using TextBox = System.Windows.Controls.TextBox;
 using CheckBox = System.Windows.Controls.CheckBox;
+using ComboBox = System.Windows.Controls.ComboBox;
 
 namespace SpecEditor;
 
@@ -44,6 +45,13 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<EnumDef> _enums = [];
     private readonly ObservableCollection<EnumValue> _enumValues = [];
 
+    // ── 스키마가 정한 고정값 목록 — 그리드 드롭다운에서 선택 ──
+    private static readonly string[] EndpointGroups = ["task", "storage", "map", "robot", "alarm", "container", "policy", "system"];
+    private static readonly string[] HttpMethods = ["GET", "POST", "PUT", "DELETE"];
+    private static readonly string[] ModelKinds = ["request", "response", "dto", "webSocket"];
+    private static readonly string[] PropertyTypes = ["string", "int", "long", "double", "bool", "datetime", "object", "array", "enum"];
+    private static readonly string[] PropertyItemTypes = ["string", "int", "long", "double", "bool", "enum", "object"];
+
     public MainWindow()
     {
         InitializeComponent();
@@ -54,6 +62,17 @@ public partial class MainWindow : Window
         PropertiesGrid.ItemsSource = _properties;
         EnumsGrid.ItemsSource = _enums;
         EnumValuesGrid.ItemsSource = _enumValues;
+
+        // 드롭다운 선택지 (스키마 enum과 동일)
+        EndpointGroupColumn.ItemsSource = EndpointGroups;
+        EndpointMethodColumn.ItemsSource = HttpMethods;
+        CallbackMethodColumn.ItemsSource = HttpMethods;
+        ModelKindColumn.ItemsSource = ModelKinds;
+        PropertyTypeColumn.ItemsSource = PropertyTypes;
+        PropertyItemTypeColumn.ItemsSource = PropertyItemTypes;
+
+        // 벤더 프리셋 드롭다운 (직접 입력도 허용)
+        MetaVendor.ItemsSource = VendorPresets.KnownVendors;
 
         HookDirtyTracking();
         UpdateOverview();
@@ -66,6 +85,11 @@ public partial class MainWindow : Window
         // 텍스트/체크 입력 — 논리 트리 순회(탭 미표시 콘텐츠 포함)
         foreach (var tb in FindLogicalChildren<TextBox>(this)) tb.TextChanged += (_, _) => MarkDirty();
         foreach (var cb in FindLogicalChildren<CheckBox>(this)) cb.Click += (_, _) => MarkDirty();
+        foreach (var combo in FindLogicalChildren<ComboBox>(this)) combo.SelectionChanged += (_, _) => MarkDirty();
+
+        // 편집 가능한 벤더 콤보박스 — 직접 타이핑도 더티로 감지
+        MetaVendor.AddHandler(System.Windows.Controls.Primitives.TextBoxBase.TextChangedEvent,
+            new TextChangedEventHandler((_, _) => MarkDirty()));
 
         // 그리드: 셀 편집 완료 (행 추가/삭제는 ObservableCollection 구독으로 감지)
         foreach (var grid in new[] { EndpointsGrid, CallbacksGrid, PushGrid, ModelsGrid, PropertiesGrid, EnumsGrid, EnumValuesGrid })
@@ -153,6 +177,54 @@ public partial class MainWindow : Window
         StatusText.Foreground = FindResource("MutedBrush") as Brush ?? Brushes.Gray;
         ClearDirty();
         UpdateOverview();
+    }
+
+    // ── 벤더 프리셋 — 4개 로봇 벤더의 검증된 기본값 자동 채움 ──
+
+    private void OnVendorPresetSelected(object sender, SelectionChangedEventArgs e)
+    {
+        if (MetaVendor.SelectedItem is not string vendor || !VendorPresets.Map.TryGetValue(vendor, out var preset))
+            return; // 직접 입력한 벤더 — 프리셋 없음
+
+        ApplyVendorPreset(vendor, preset);
+    }
+
+    private void ApplyVendorPreset(string vendor, VendorPresets.Preset p)
+    {
+        var filled = new List<string>();
+        var skipped = new List<string>();
+
+        // 빈 칸만 채운다 — 사용자가 입력한 기존 값은 절대 덮지 않음
+        void Fill(TextBox box, string? value, string label)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return;
+            if (string.IsNullOrWhiteSpace(box.Text)) { box.Text = value; filled.Add(label); }
+            else if (box.Text != value) skipped.Add(label);
+        }
+
+        Fill(MetaSystem, p.SystemName, "시스템명");
+        Fill(MetaSpecDoc, p.SpecDoc, "근거 문서");
+        Fill(MetaProject, p.ProjectName, "프로젝트명");
+        Fill(MetaNamespace, p.RootNamespace, "루트 네임스페이스");
+        Fill(TimingHeartbeat, p.HeartbeatIntervalMs?.ToString(), "하트비트 주기");
+        Fill(TimingHbTimeout, p.HeartbeatTimeoutCount?.ToString(), "타임아웃 횟수");
+        Fill(TimingReconnect, p.ReconnectDelayMs?.ToString(), "재연결 지연");
+        Fill(TimingHttpTimeout, p.HttpTimeoutSeconds?.ToString(), "HTTP 타임아웃");
+        Fill(TimingPoll, p.PollIntervalMs?.ToString(), "폴링 주기");
+        Fill(TimingPageSize, p.PageQuerySize?.ToString(), "페이지 크기");
+        if (string.IsNullOrWhiteSpace(_spec.Meta.LogoFile)) { _spec.Meta.LogoFile = p.LogoFile; filled.Add("로고 파일"); }
+
+        MarkDirty();
+        UpdateOverview();
+
+        StatusText.Text = (filled.Count, skipped.Count) switch
+        {
+            (0, 0)    => $"{vendor} 프리셋 — 이미 모든 값이 설정되어 있습니다.",
+            (_, 0)    => $"✅ {vendor} 프리셋 적용 — 채움: {string.Join(", ", filled)}",
+            (0, _)    => $"{vendor} 프리셋 — 기존 값이 있어 유지함: {string.Join(", ", skipped)}",
+            _         => $"✅ {vendor} 프리셋 적용 — 채움: {string.Join(", ", filled)} · 기존 값 유지: {string.Join(", ", skipped)}",
+        };
+        StatusText.Foreground = FindResource("SuccessBrush") as Brush ?? Brushes.Green;
     }
 
     // ── 열기/저장 ────────────────────────────────────────────

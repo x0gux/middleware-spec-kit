@@ -15,6 +15,8 @@
 - `frame-check.mjs` — crc16(CCITT-FALSE) CHK 검증 지원
 - MIT 라이선스, CONTRIBUTING.md, CHANGELOG.md, .editorconfig
 - SpecEditor: 개요(대시보드) 탭, 단계별 워크플로 표시, 상태 표시줄·수정 표시, 단축키(Ctrl+S/O, F5), 테마 정비
+- SpecEditor: 벤더 프리셋 — Tusk/KUKA/Omron/Dambach 선택 시 검증된 기본값(시스템명·프로젝트명·타이밍 등)을 빈 칸에 자동 채움
+- SpecEditor: 고정값 필드 드롭다운 편집 — 엔드포인트 그룹/메서드, 콜백 메서드, 모델 종류, 프로퍼티 타입/항목타입
 
 ### 수정
 

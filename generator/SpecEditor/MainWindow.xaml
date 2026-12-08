@@ -207,8 +207,10 @@
                             <TextBlock Text="식별 정보" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
                             <StackPanel Orientation="Horizontal" Margin="0,5">
                                 <TextBlock Text="벤더명" Style="{StaticResource FieldLabel}"/>
-                                <TextBox x:Name="MetaVendor" Width="320"/>
-                                <TextBlock Text="예: Tusk, KUKA, Omron" Style="{StaticResource HintText}" Margin="10,0,0,0"/>
+                                <ComboBox x:Name="MetaVendor" Width="320" IsEditable="True"
+                                          ToolTip="알려진 벤더(Tusk/KUKA/Omron/Dambach)를 선택하면 검증된 기본값이 빈 칸에 자동 채워집니다. 직접 입력도 가능."
+                                          SelectionChanged="OnVendorPresetSelected"/>
+                                <TextBlock Text="선택 시 벤더 프리셋 기본값 채움 ↓" Style="{StaticResource HintText}" Margin="10,0,0,0"/>
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,5">
                                 <TextBlock Text="시스템명" Style="{StaticResource FieldLabel}"/>
@@ -266,8 +268,10 @@
                         <DataGrid x:Name="EndpointsGrid">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="220"/>
-                                <DataGridTextColumn Header="그룹" Binding="{Binding Group}" Width="90"/>
-                                <DataGridTextColumn Header="메서드" Binding="{Binding Method}" Width="70"/>
+                                <DataGridComboBoxColumn x:Name="EndpointGroupColumn" Header="그룹"
+                                                        SelectedItemBinding="{Binding Group}" TextBinding="{Binding Group}" Width="100"/>
+                                <DataGridComboBoxColumn x:Name="EndpointMethodColumn" Header="메서드"
+                                                        SelectedItemBinding="{Binding Method}" TextBinding="{Binding Method}" Width="80"/>
                                 <DataGridTextColumn Header="경로" Binding="{Binding Path}" Width="260"/>
                                 <DataGridTextColumn Header="요청모델" Binding="{Binding RequestModel}" Width="200"/>
                                 <DataGridTextColumn Header="응답모델" Binding="{Binding ResponseModel}" Width="200"/>
@@ -295,7 +299,8 @@
                         <DataGrid x:Name="CallbacksGrid">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="220"/>
-                                <DataGridTextColumn Header="메서드" Binding="{Binding Method}" Width="70"/>
+                                <DataGridComboBoxColumn x:Name="CallbackMethodColumn" Header="메서드"
+                                                        SelectedItemBinding="{Binding Method}" TextBinding="{Binding Method}" Width="80"/>
                                 <DataGridTextColumn Header="경로" Binding="{Binding Path}" Width="260"/>
                                 <DataGridTextColumn Header="요청모델" Binding="{Binding RequestModel}" Width="220"/>
                                 <DataGridTextColumn Header="설명" Binding="{Binding Description}" Width="*"/>
@@ -352,7 +357,8 @@
                             <DataGrid x:Name="ModelsGrid" SelectionChanged="OnModelSelected">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="이름" Binding="{Binding Name}" Width="170"/>
-                                    <DataGridTextColumn Header="종류" Binding="{Binding Kind}" Width="90"/>
+                                    <DataGridComboBoxColumn x:Name="ModelKindColumn" Header="종류"
+                                                            SelectedItemBinding="{Binding Kind}" TextBinding="{Binding Kind}" Width="100"/>
                                 </DataGrid.Columns>
                             </DataGrid>
                         </DockPanel>
@@ -367,8 +373,10 @@
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="이름" Binding="{Binding Name}" Width="160"/>
                                     <DataGridTextColumn Header="JSON키" Binding="{Binding JsonName}" Width="150"/>
-                                    <DataGridTextColumn Header="타입" Binding="{Binding Type}" Width="80"/>
-                                    <DataGridTextColumn Header="항목타입" Binding="{Binding ItemType}" Width="70"/>
+                                    <DataGridComboBoxColumn x:Name="PropertyTypeColumn" Header="타입"
+                                                            SelectedItemBinding="{Binding Type}" TextBinding="{Binding Type}" Width="95"/>
+                                    <DataGridComboBoxColumn x:Name="PropertyItemTypeColumn" Header="항목타입"
+                                                            SelectedItemBinding="{Binding ItemType}" TextBinding="{Binding ItemType}" Width="90"/>
                                     <DataGridTextColumn Header="enum참조" Binding="{Binding EnumRef}" Width="120"/>
                                     <DataGridTextColumn Header="모델참조" Binding="{Binding ModelRef}" Width="150"/>
                                     <DataGridCheckBoxColumn Header="Nullable" Binding="{Binding Nullable}" Width="70"/>

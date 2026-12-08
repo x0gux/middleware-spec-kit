@@ -117,11 +117,15 @@ public partial class HelpWindow : Window
         _content["basic"] =
         [
             H("기본정보 탭"),
-            Bullet("벤더명 / 시스템명 — 생성 코드의 주석과 프로젝트 메타에 사용"),
+            Bullet("벤더명 — 드롭다운에서 Tusk/KUKA/Omron/Dambach를 고르면 검증된 기본값 " +
+                   "(시스템명·근거 문서·프로젝트명·타이밍 등)이 빈 칸에 자동 채워집니다. " +
+                   "기존 값은 유지되고, 직접 입력도 가능합니다."),
+            Bullet("시스템명 — 생성 코드의 주석과 프로젝트 메타에 사용"),
             Bullet("근거 문서 — 예: 'Lothar API v5.8'. 생성된 Endpoints.cs 주석에 기록됨"),
             Bullet("실기 검증 완료 — 실장비 캡처와 스펙 대조(frame-check)를 마쳤으면 체크. " +
                    "배포 허용 게이트 역할"),
-            Bullet("프로젝트명 / 루트 네임스페이스 — 생성될 솔루션·네임스페이스 결정"),
+            Bullet("프로젝트명 / 루트 네임스페이스 — 생성될 솔루션·네임스페이스 결정 " +
+                   "(프리셋이 예: Tusk_Middleware 형태로 채움)"),
             P("팁: 프로젝트명은 실제 납품 명칭(예: Tusk_Middleware)과 일치시키면 " +
               "생성 후 파일/폴더 이름만 맞추면 됩니다."),
         ];
@@ -130,9 +134,9 @@ public partial class HelpWindow : Window
         [
             H("Endpoints 탭 — MW가 상대 시스템으로 호출하는 REST API"),
             Bullet("ID — C# 상수명이 됩니다. 영문자로 시작하는 영숫자만 (예: CreateTask)"),
-            Bullet("그룹 — task/storage/map/robot/alarm/container/policy/system 중 하나. " +
+            Bullet("그룹 — 드롭다운 선택: task/storage/map/robot/alarm/container/policy/system. " +
                    "생성 코드에서 그룹 주석으로 묶임"),
-            Bullet("메서드 — GET/POST/PUT/DELETE"),
+            Bullet("메서드 — 드롭다운 선택: GET/POST/PUT/DELETE"),
             Bullet("경로 — 반드시 / 로 시작 (예: /rpc/task/create)"),
             Bullet("요청모델/응답모델 — 모델 탭에서 만든 이름을 참조"),
             Bullet("페이징 — 목록 조회 API면 체크. pageSize 미지정 시 목록이 누락되는 " +
@@ -166,11 +170,12 @@ public partial class HelpWindow : Window
         [
             H("모델 탭 — 요청/응답 DTO 정의"),
             Bullet("왼쪽 그리드: 모델 목록. 오른쪽 그리드: 선택한 모델의 프로퍼티"),
-            Bullet("종류(kind) — request(보내는 본문) / response(받는 응답) / dto(중첩 구조) / webSocket"),
+            Bullet("종류(kind) — 드롭다운 선택: request(보내는 본문) / response(받는 응답) / " +
+                   "dto(중첩 구조) / webSocket"),
             Bullet("JSON키 — 정의서의 '원문 키'. 비우면 이름과 동일하게 처리됨. " +
                    "카멜케이스가 아니어도 정의서 그대로 적어야 함"),
-            Bullet("타입 — string|int|long|double|bool|datetime|object|array|enum"),
-            Bullet("항목타입 — 타입이 array일 때 요소 타입"),
+            Bullet("타입 — 드롭다운 선택: string|int|long|double|bool|datetime|object|array|enum"),
+            Bullet("항목타입 — 타입이 array일 때 요소 타입 (드롭다운 선택)"),
             Bullet("enum참조 — 타입이 enum일 때 열거형 탭의 이름"),
             Bullet("모델참조 — 타입이 object(또는 array+object)일 때 다른 모델 이름"),
             Bullet("Nullable — 값 타입(int 등)에만 C# '?'가 붙음. string은 원래 nullable 취급"),
