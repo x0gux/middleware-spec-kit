@@ -1,0 +1,15 @@
+{
+  "specVersion": "1.0",
+  "meta": {
+    "vendorName": "TestVendor",
+    "systemName": "Test ACS"
+  },
+  "channels": {},
+  "endpoints": [
+    {
+      "id": "CreateTask",
+      "method": "FETCH",
+      "path": "/rpc/task/create"
+    }
+  ]
+}

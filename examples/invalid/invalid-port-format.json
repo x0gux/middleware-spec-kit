@@ -1,0 +1,13 @@
+{
+  "specVersion": "1.0",
+  "meta": {
+    "vendorName": "TestVendor",
+    "systemName": "Test ACS"
+  },
+  "channels": {
+    "restListener": {
+      "enabled": true,
+      "port": "8080"
+    }
+  }
+}

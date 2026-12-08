@@ -1,0 +1,11 @@
+{
+  "specVersion": "1.0",
+  "meta": {
+    "vendorName": "TestVendor",
+    "systemName": "Test ACS"
+  },
+  "channels": {},
+  "timing": {
+    "pollIntervalMs": 50
+  }
+}

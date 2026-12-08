@@ -1,0 +1,16 @@
+{
+  "specVersion": "1.0",
+  "meta": {
+    "vendorName": "TestVendor",
+    "systemName": "Test ACS"
+  },
+  "channels": {},
+  "endpoints": [
+    {
+      "id": "CreateTask",
+      "method": "POST",
+      "path": "/rpc/task/create",
+      "respoonseModel": "TypoProof"
+    }
+  ]
+}
