@@ -37,6 +37,14 @@ public partial class MainWindow : Window
     private EnumDef? _currentEnum;
     private int _lastGeneratedFiles;
 
+    /// <summary>벤더 프리셋이 채운 필드 — 벤더를 바꾸면 이 필드들은 새 프리셋 값으로 갱신됨.
+    /// 사용자가 직접 수정하면 여기서 제거되어 이후 프리셋이 덮지 않음.</summary>
+    private readonly HashSet<string> _presetOwnedFields = [];
+    private bool _presetOwnedLogoFile;
+
+    /// <summary>프리셋 대상 입력창 → 필드 라벨 (사용자 직접 수정 감지용).</summary>
+    private readonly Dictionary<TextBox, string> _presetFieldLabels = [];
+
     private readonly ObservableCollection<EndpointDef> _endpoints = [];
     private readonly ObservableCollection<CallbackDef> _callbacks = [];
     private readonly ObservableCollection<PushChannelDef> _pushes = [];
@@ -74,6 +82,18 @@ public partial class MainWindow : Window
         // 벤더 프리셋 드롭다운 (직접 입력도 허용)
         MetaVendor.ItemsSource = VendorPresets.KnownVendors;
 
+        // 프리셋 대상 필드 등록 — 사용자가 직접 고치면 프리셋 소유권 해제
+        _presetFieldLabels.Add(MetaSystem, "시스템명");
+        _presetFieldLabels.Add(MetaSpecDoc, "근거 문서");
+        _presetFieldLabels.Add(MetaProject, "프로젝트명");
+        _presetFieldLabels.Add(MetaNamespace, "루트 네임스페이스");
+        _presetFieldLabels.Add(TimingHeartbeat, "하트비트 주기");
+        _presetFieldLabels.Add(TimingHbTimeout, "타임아웃 횟수");
+        _presetFieldLabels.Add(TimingReconnect, "재연결 지연");
+        _presetFieldLabels.Add(TimingHttpTimeout, "HTTP 타임아웃");
+        _presetFieldLabels.Add(TimingPoll, "폴링 주기");
+        _presetFieldLabels.Add(TimingPageSize, "페이지 크기");
+
         HookDirtyTracking();
         UpdateOverview();
     }
@@ -83,7 +103,18 @@ public partial class MainWindow : Window
     private void HookDirtyTracking()
     {
         // 텍스트/체크 입력 — 논리 트리 순회(탭 미표시 콘텐츠 포함)
-        foreach (var tb in FindLogicalChildren<TextBox>(this)) tb.TextChanged += (_, _) => MarkDirty();
+        foreach (var tb in FindLogicalChildren<TextBox>(this))
+        {
+            if (_presetFieldLabels.TryGetValue(tb, out var label))
+            {
+                // 프리셋 대상 필드 — 사용자가 직접 수정하면 프리셋 소유권 해제
+                tb.TextChanged += (_, _) => { _presetOwnedFields.Remove(label); MarkDirty(); };
+            }
+            else
+            {
+                tb.TextChanged += (_, _) => MarkDirty();
+            }
+        }
         foreach (var cb in FindLogicalChildren<CheckBox>(this)) cb.Click += (_, _) => MarkDirty();
         foreach (var combo in FindLogicalChildren<ComboBox>(this)) combo.SelectionChanged += (_, _) => MarkDirty();
 
@@ -191,15 +222,24 @@ public partial class MainWindow : Window
 
     private void ApplyVendorPreset(string vendor, VendorPresets.Preset p)
     {
-        var filled = new List<string>();
-        var skipped = new List<string>();
+        var updated = new List<string>();
+        var kept = new List<string>();
 
-        // 빈 칸만 채운다 — 사용자가 입력한 기존 값은 절대 덮지 않음
+        // 빈 칸 또는 "이전 프리셋이 채운 값"은 새 프리셋 값으로 갱신.
+        // 사용자가 직접 수정한 값(소유권 없음)은 절대 덮지 않음.
         void Fill(TextBox box, string? value, string label)
         {
             if (string.IsNullOrWhiteSpace(value)) return;
-            if (string.IsNullOrWhiteSpace(box.Text)) { box.Text = value; filled.Add(label); }
-            else if (box.Text != value) skipped.Add(label);
+            bool owned = _presetOwnedFields.Contains(label);
+            if (!string.IsNullOrWhiteSpace(box.Text) && !owned)
+            {
+                if (box.Text != value) kept.Add(label);
+                return;
+            }
+            bool changed = box.Text != value;
+            box.Text = value;
+            _presetOwnedFields.Add(label);
+            if (changed && !updated.Contains(label)) updated.Add(label);
         }
 
         Fill(MetaSystem, p.SystemName, "시스템명");
@@ -212,17 +252,27 @@ public partial class MainWindow : Window
         Fill(TimingHttpTimeout, p.HttpTimeoutSeconds?.ToString(), "HTTP 타임아웃");
         Fill(TimingPoll, p.PollIntervalMs?.ToString(), "폴링 주기");
         Fill(TimingPageSize, p.PageQuerySize?.ToString(), "페이지 크기");
-        if (string.IsNullOrWhiteSpace(_spec.Meta.LogoFile)) { _spec.Meta.LogoFile = p.LogoFile; filled.Add("로고 파일"); }
+
+        // 로고 파일 — 프리셋 소유 필드는 벤더 변경 시 함께 갱신
+        if (string.IsNullOrWhiteSpace(_spec.Meta.LogoFile) || _presetOwnedLogoFile)
+        {
+            if (_spec.Meta.LogoFile != p.LogoFile)
+            {
+                _spec.Meta.LogoFile = p.LogoFile;
+                updated.Add("로고 파일");
+            }
+            _presetOwnedLogoFile = true;
+        }
 
         MarkDirty();
         UpdateOverview();
 
-        StatusText.Text = (filled.Count, skipped.Count) switch
+        StatusText.Text = (updated.Count, kept.Count) switch
         {
-            (0, 0)    => $"{vendor} 프리셋 — 이미 모든 값이 설정되어 있습니다.",
-            (_, 0)    => $"✅ {vendor} 프리셋 적용 — 채움: {string.Join(", ", filled)}",
-            (0, _)    => $"{vendor} 프리셋 — 기존 값이 있어 유지함: {string.Join(", ", skipped)}",
-            _         => $"✅ {vendor} 프리셋 적용 — 채움: {string.Join(", ", filled)} · 기존 값 유지: {string.Join(", ", skipped)}",
+            (0, 0) => $"{vendor} 프리셋 — 이미 모든 값이 최신입니다.",
+            (_, 0) => $"✅ {vendor} 프리셋 적용 — 채움/갱신: {string.Join(", ", updated)}",
+            (0, _) => $"{vendor} 프리셋 — 직접 수정한 값은 유지함: {string.Join(", ", kept)}",
+            _      => $"✅ {vendor} 프리셋 적용 — 채움/갱신: {string.Join(", ", updated)} · 유지(직접 수정): {string.Join(", ", kept)}",
         };
         StatusText.Foreground = FindResource("SuccessBrush") as Brush ?? Brushes.Green;
     }
@@ -455,6 +505,10 @@ public partial class MainWindow : Window
 
     private void LoadToUi()
     {
+        // 새 스펙 상태 — 프리셋 소유권 초기화 (기존 필드 값은 "사용자 값" 취급)
+        _presetOwnedFields.Clear();
+        _presetOwnedLogoFile = false;
+
         MetaVendor.Text = _spec.Meta.VendorName;
         MetaSystem.Text = _spec.Meta.SystemName;
         MetaSpecDoc.Text = _spec.Meta.SpecDoc ?? "";
