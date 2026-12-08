@@ -141,7 +141,9 @@ namespace {{ spec.meta.rootNamespace }}
         ///<summary>
         ///하트비트 신호 감시 함수
         /// </summary>
-        // 사용 시 opcuaconnect 변수에 && 조건으로 추가
+        // TODO: 현재 미연결(dead code) — 연결감시 루프의 opcuaconnect 판정에
+        // && IsPLCHeartbeatAlive(하트비트 노드ID) 조건으로 추가하세요.
+        // 하트비트 주기·타임아웃 기준은 스펙 timing(heartbeatIntervalMs/TimeoutCount) 참조.
         private bool IsPLCHeartbeatAlive(string heartbeatNodeID)
         {
             string heartbeatData;

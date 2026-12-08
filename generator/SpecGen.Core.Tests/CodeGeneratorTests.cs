@@ -97,11 +97,58 @@ public class CodeGeneratorTests : IDisposable
         Assert.Contains("\"DONE\" => \"Completed\"", logic);
         Assert.Contains("_ => \"Unknown\"", logic);
 
-        // callbacks → 진입점 스텁 + 기록된 성공 응답
+        // callbacks → 진입점 스텁 + 스펙에 기록된 성공 응답을 기본 반환값으로 (C# 이스케이프 리터럴)
         Assert.Contains("public async Task<string> OnFeedbackTaskAsync(TaskInfo request)", logic);
-        Assert.Contains("code=200 msg=success", logic);
+        Assert.Contains("{\"code\":200,\"msg\":\"success\"}", logic.Replace("\\\"", "\""));
         Assert.Contains("TODO: 공정 시나리오 구현", logic);
 
+    }
+
+    [Fact]
+    public void JsonLoaded_Defaults_Generate_Valid_CSharp_Literals()
+    {
+        // 완성도 리포트 치명 결함 회귀: JSON에서 로드한 스펙의 기본값은 JsonElement로
+        // 들어온다 — 언래핑 없으면 bool이 "= True;"(컴파일 오류), 문자열에 따옴표가
+        // 없는 채 출력되었다. 반드시 SpecService.Load 경로로 검증한다.
+        var json = """
+        {
+          "specVersion": "1.0",
+          "meta": { "vendorName": "V", "systemName": "S", "specDocVerified": true, "projectName": "P", "rootNamespace": "T" },
+          "channels": {},
+          "models": [
+            {
+              "name": "M", "kind": "request",
+              "properties": [
+                { "name": "Flag", "type": "bool", "default": true },
+                { "name": "FlagOff", "type": "bool", "default": false },
+                { "name": "Label", "type": "string", "default": "hello" },
+                { "name": "Count", "type": "int", "default": 7 },
+                { "name": "Ratio", "type": "double", "default": 1.5 }
+              ]
+            }
+          ]
+        }
+        """;
+        var path = Path.Combine(Path.GetTempPath(), $"spec-jsondef-{Guid.NewGuid():N}.json");
+        File.WriteAllText(path, json);
+        try
+        {
+            var spec = SpecService.Load(path);
+            CodeGenerator.Generate(spec, _outDir);
+
+            var models = File.ReadAllText(Path.Combine(_outDir, "Middleware/Shared/Contracts/ApiRequestModels.cs"));
+            Assert.Contains("= true;", models);
+            Assert.Contains("= false;", models);
+            Assert.DoesNotContain("= True;", models);   // 리포트 치명 결함 재발 방지
+            Assert.DoesNotContain("= False;", models);
+            Assert.Contains("= \"hello\";", models);
+            Assert.Contains("= 7;", models);
+            Assert.Contains("= 1.5;", models);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]

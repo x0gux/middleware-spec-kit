@@ -13,6 +13,9 @@ namespace {{ spec.meta.rootNamespace }}
     internal class MQTTClient
     {
         private readonly Core.Network.MQTT.MQTTClient mqttClient = new();
+
+        // 아래 상수는 스펙 channels.mqtt(clientId/defaultSubscribeTopic)에서 주입된 값입니다.
+        // 환경별로 달라져야 하면 Network.Json 설정 로딩으로 대체하세요.
         private const string DefaultClientId = "{{ if spec.channels.mqtt.clientId }}{{ spec.channels.mqtt.clientId }}{{ else }}HMI{{ end }}";
         private const string DefaultSubscribeTopic = "{{ if spec.channels.mqtt.defaultSubscribeTopic }}{{ spec.channels.mqtt.defaultSubscribeTopic }}{{ else }}example/signal{{ end }}";
         private readonly Dictionary<string, int> topicSubscriptions = new();

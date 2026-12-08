@@ -17,14 +17,15 @@ namespace {{ spec.meta.rootNamespace }}
         };
 
 {{ end }}{{ else }}        // stateMapping 미정의 — 스펙에 상태 매핑을 추가하면 MapXxxState 스위치가 생성됩니다.
-{{ end }}{{ for cb in spec.callbacks }}        /// <summary>{{ cb.description }}</summary>
+{{ end }}{{ for cb in callbackEntries }}        /// <summary>{{ cb.description }}</summary>
         public async Task<string> On{{ cb.id }}Async({{ cb.requestModel }} request)
         {
             // TODO: 공정 시나리오 구현 — 스펙 밖 영역(수작업)
-{{ if cb.successResponse }}            // 스펙 기록 성공 응답: {{ for kv in cb.successResponse }}{{ kv.key }}={{ kv.value }} {{ end }}
-{{ end }}            await Task.CompletedTask;
-            return string.Empty;
-        }
-{{ end }}{{ if spec.callbacks.size < 1 }}        // callbacks 미정의 — 콜백을 추가하면 OnXxxAsync 진입점 스텁이 생성됩니다.
+            await Task.CompletedTask;
+{{ if cb.successLiteral }}            // 기본값으로 스펙에 기록된 성공 응답을 반환 — 시나리오에 맞게 교체하세요
+            return {{ cb.successLiteral }};
+{{ else }}            return string.Empty;
+{{ end }}        }
+{{ end }}{{ if callbackEntries.size < 1 }}        // callbacks 미정의 — 콜백을 추가하면 OnXxxAsync 진입점 스텁이 생성됩니다.
 {{ end }}    }
 }

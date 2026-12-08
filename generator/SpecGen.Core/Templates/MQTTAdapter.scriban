@@ -144,7 +144,8 @@ namespace {{ spec.meta.rootNamespace }}
         {
             try
             {
-               // 로직 추가
+                // TODO: 수신 메시지 처리 — 어댑터는 순수 중계 역할이므로
+                // payload 파싱은 상위 계층(ProcessLogic 등)에서 수행하세요.
             }
             catch (Exception ex)
             {

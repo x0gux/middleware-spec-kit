@@ -29,6 +29,17 @@
 
 ### 수정
 
+- **생성 코드 컴파일 오류 수정** — JSON에서 로드한 스펙의 bool 기본값이 `= True;`로
+  (C#은 소문자), string 기본값에 따옴표가 없는 채 출력되던 문제. 원인: SpecService.Load가
+  기본값을 JsonElement로 역직렬화하는데 CodeGenerator가 언래핑하지 않았음.
+  SpecService.Load 경로를 검증하는 회귀 테스트 추가 (완성도 리포트 치명 결함)
+- ProcessLogic 콜백 스텁이 스펙의 successResponse를 실제 기본 반환 JSON 리터럴로 생성
+  (기존: string.Empty + 주석만)
+- OPCUAAdapter `GetEndpointUrl` 플레이스홀더(`":"` 반환) → 실제 IP:PORT 조립으로 수정,
+  빈 `if(e=="Line")` 블록·MQTTAdapter 수신 핸들러에 실행 가능한 TODO 주석 추가
+- OPCUAClient `IsPLCHeartbeatAlive` 미연결(dead code) 지점에 연결 방법 주석 추가
+- MQTTClient 스펙 주입 상수(ClientId/토픽)에 출처·대체 방법 주석 추가
+
 - **frame-check.mjs u32 little-endian 디코드 버그** — `slice[3]` 중복 사용으로 LE u32 값이 항상 틀리던 문제
   ([01 02 03 04]가 0x04040404로 디코드됨 → 0x04030201로 수정, 회귀 테스트 추가)
 - README 불일치 2건 — `MiddlewareSpecKit.sln` → `slnx`, 템플릿 경로 → `generator/SpecGen.Core/Templates/`

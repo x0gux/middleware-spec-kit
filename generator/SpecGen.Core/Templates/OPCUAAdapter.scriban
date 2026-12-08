@@ -148,7 +148,7 @@ namespace {{ spec.meta.rootNamespace }}
         {
             if (opcuaServerIPAddress != null && opcuaServerIPAddress.Length > 0 && opcuaServerPort > 0)
             {  //추가된 PLC의 endpoint
-                return $"{""}:{""}";
+                return $"{opcuaServerIPAddress}:{opcuaServerPort}"; // TODO: 추가 PLC 접속 주소가 별도 구성이면 여기를 교체
             }
             // 디폴트 PLC의 endpoint
             return EndpointUrl;
@@ -192,6 +192,7 @@ namespace {{ spec.meta.rootNamespace }}
             OPCUAPLCConnectionChange?.Invoke(sender, e);
             if (e == "Line")
             {
+                // TODO: 다중 라인 확장 시 라인별 PLC 연결 상태 처리를 여기에 추가
             }
         }
 

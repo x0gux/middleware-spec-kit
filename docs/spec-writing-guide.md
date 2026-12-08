@@ -307,6 +307,12 @@ ProcessLogic.cs에는 stateMapping이 `MapXxxState()` 스위치로, callbacks가
 > ⚠️ 생성물은 빌드 가능한 완전한 솔루션이 아니라 **스펙에서 도출 가능한 코드 뼈대**입니다.
 > csproj/DI 등록/호스트 등은 Middleware_Library 템플릿(또는 수작업) 영역 —
 > README의 "스펙 섹션 ↔ 생성 대상 매핑" 표의 자동화율을 참고하세요.
+>
+> 📦 **생성 코드가 참조하는 외부 요소** (템플릿 솔루션/패키지에서 제공 — 폴더만 던지면 컴파일 안 됨):
+> - `Core.Network` 패키지 — 이벤트 인자 타입(ConnectEventArgs 등), MQTT/OPC-UA 전송 엔진
+> - `MiddlewareData` / `MiddlewareDataStore` — 연결 상태 플래그·데이터 저장소 (템플릿 프로젝트)
+> - 엔트리포인트/호스트 — DI 배선·HTTP/WebSocket 서버·Orchestrator (Program.cs 등, 템플릿 프로젝트)
+> - `Properties/`(AssemblyInfo·launchSettings) — SDK 프로젝트가 자동 생성하므로 생성 대상에서 제외
 
 ## 10. 자주 나는 오류와 해결
 

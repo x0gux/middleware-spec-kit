@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Reflection;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Scriban;
 using Scriban.Runtime;
@@ -93,6 +94,7 @@ public static class CodeGenerator
         var ctx = new TemplateContext { MemberRenamer = CamelCase };
         var globals = new ScriptObject { ["spec"] = spec, ["net"] = net };
         globals.Add("stateGroups", BuildStateSwitchGroups(spec));
+        globals.Add("callbackEntries", BuildCallbackEntryPoints(spec));
         globals.Import("cstype", new Func<PropertyDef, string>(CsType));
         globals.Import("csdefault", new Func<PropertyDef, string>(CsDefault));
         ctx.PushGlobal(globals);
@@ -130,6 +132,15 @@ public static class CodeGenerator
         public string? Fallback { get; init; }
     }
 
+    /// <summary>callbacks → ProcessLogic 진입점 스텁 정보. 성공 응답은 C# 문자열 리터럴로 준비.</summary>
+    public sealed class CallbackEntryPoint
+    {
+        public string Id { get; init; } = "";
+        public string RequestModel { get; init; } = "object";
+        public string? Description { get; init; }
+        public string? SuccessLiteral { get; init; }
+    }
+
     private static List<StateSwitchGroup> BuildStateSwitchGroups(MiddlewareSpec spec) =>
     [
         .. spec.StateMapping
@@ -141,6 +152,20 @@ public static class CodeGenerator
                 Fallback = g.FirstOrDefault(s => s.From == "*")?.To,
             }),
     ];
+
+    private static List<CallbackEntryPoint> BuildCallbackEntryPoints(MiddlewareSpec spec) =>
+    [
+        .. spec.Callbacks.Select(cb => new CallbackEntryPoint
+        {
+            Id = cb.Id,
+            RequestModel = string.IsNullOrWhiteSpace(cb.RequestModel) ? "object" : cb.RequestModel,
+            Description = cb.Description,
+            SuccessLiteral = cb.SuccessResponse is null ? null : ToCSharpLiteral(JsonSerializer.Serialize(cb.SuccessResponse)),
+        }),
+    ];
+
+    private static string ToCSharpLiteral(string s) =>
+        "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
 
     // ── {key} 참조 해석 — 포트 참조는 0, 호스트 참조는 "" (실행 시 Network.Json에서 읽음) ──
     private static object? HostOf(string? host) =>
@@ -195,16 +220,20 @@ public static class CodeGenerator
     {
         if (p.Default is not null)
         {
+            // JSON에서 로드한 스펙은 기본값이 JsonElement로 들어옴 —
+            // 언래핑하지 않으면 ToString()이 "True"/대소문자·따옴표 없는 값이
+            // 그대로 C# 코드에 출력되어 컴파일 오류가 발생함 (완성도 리포트 치명 결함)
+            var value = UnwrapJsonElement(p.Default);
             var literal = p.Type == "enum"
-                ? $"{p.EnumRef}.{p.Default}.ToString()"
-                : p.Default switch
+                ? $"{p.EnumRef}.{value}.ToString()"
+                : value switch
                 {
-                    string s => $"\"{s}\"",
+                    string s => $"\"{s.Replace("\\", "\\\\").Replace("\"", "\\\"")}\"",
                     bool b   => b ? "true" : "false",
                     long l   => l.ToString(CultureInfo.InvariantCulture),
                     double x => x.ToString(CultureInfo.InvariantCulture),
                     int i    => i.ToString(CultureInfo.InvariantCulture),
-                    _        => p.Default.ToString() ?? "null",
+                    _        => value?.ToString() ?? "null",
                 };
             return " = " + literal + ";";
         }
@@ -216,6 +245,17 @@ public static class CodeGenerator
             _        => "",
         };
     }
+
+    /// <summary>JSON 역직렬화 산물(JsonElement)을 C# 원시 타입으로 풀어냄.</summary>
+    private static object? UnwrapJsonElement(object? value) => value is JsonElement je ? je.ValueKind switch
+    {
+        JsonValueKind.String => je.GetString(),
+        JsonValueKind.Number => je.TryGetInt64(out var l) ? l : je.GetDouble(),
+        JsonValueKind.True   => true,
+        JsonValueKind.False  => false,
+        JsonValueKind.Null   => null,
+        _                    => je.ToString(),
+    } : value;
 
     // Scriban 템플릿이 camelCase 멤버명으로 접근하도록 (rootNamespace, pushChannels 등)
     private static string CamelCase(MemberInfo m) =>
