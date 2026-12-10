@@ -264,6 +264,8 @@ generator/
 
 - **열기/저장** — middleware-spec.json (camelCase, 원본 라운드트립 보존)
 - 탭: 기본정보 · Endpoints 그리드 · Callbacks 그리드 · 푸시채널 그리드 · 모델+프로퍼티 마스터-디테일 · 열거형+값 · 통신 파라미터
+- **벤더 프리셋** — SampleBot/Tusk/KUKA/Omron/Dambach 선택 시 시스템명·근거 문서·프로젝트명·타이밍 기본값 자동 채움.
+  프리셋은 확장 가능 — 새 제조사는 `generator/SpecEditor/VendorPresets.cs`에 항목 하나만 추가하면 드롭다운에 반영됨
 - **[검증]** — 오류(식별자 규칙/경로 형식/참조 무결성/중복 ID/최소값) + 경고(중복 경로, 미검증 문서)를 하단 목록 표시
 - **[생성...]** — 검증 통과 시에만 폴더 선택 → SpecGen.Core로 코드 생성, 파일별 결과 표시
 - 미편집 섹션(binaryProtocol, identifierMapping, stateMapping, persistence 등)은 JSON 원본 그대로 보존

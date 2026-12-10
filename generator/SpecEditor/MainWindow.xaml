@@ -212,7 +212,7 @@
                             <StackPanel Orientation="Horizontal" Margin="0,5">
                                 <TextBlock Text="벤더명" Style="{StaticResource FieldLabel}"/>
                                 <ComboBox x:Name="MetaVendor" Width="320" IsEditable="True"
-                                          ToolTip="알려진 벤더(SampleBot)를 선택하면 검증된 기본값이 빈 칸에 자동 채워집니다. 직접 입력도 가능."
+                                          ToolTip="알려진 벤더(SampleBot/Tusk/KUKA/Omron/Dambach)를 선택하면 검증된 기본값이 빈 칸에 자동 채워집니다. 직접 입력도 가능하며, 새 벤더는 VendorPresets.cs에 항목을 추가하면 드롭다운에 반영됩니다."
                                           SelectionChanged="OnVendorPresetSelected"/>
                                 <TextBlock Text="선택 시 벤더 프리셋 기본값 채움 ↓" Style="{StaticResource HintText}" Margin="10,0,0,0"/>
                             </StackPanel>

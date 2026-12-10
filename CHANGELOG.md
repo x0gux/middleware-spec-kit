@@ -42,8 +42,9 @@
 - `frame-check.mjs` — crc16(CCITT-FALSE) CHK 검증 지원
 - MIT 라이선스, CONTRIBUTING.md, CHANGELOG.md, .editorconfig
 - SpecEditor: 개요(대시보드) 탭, 단계별 워크플로 표시, 상태 표시줄·수정 표시, 단축키(Ctrl+S/O, F5), 테마 정비
-- SpecEditor: 벤더 프리셋 — SampleBot 선택 시 검증된 기본값(시스템명·프로젝트명·타이밍 등)을 자동 채움.
-  벤더를 바꾸면 프리셋이 채운 값도 함께 갱신되고 사용자가 직접 수정한 값만 유지
+- SpecEditor: 벤더 프리셋 — SampleBot/Tusk/KUKA/Omron/Dambach 선택 시 검증된 기본값(시스템명·프로젝트명·타이밍 등)을 자동 채움.
+  벤더를 바꾸면 프리셋이 채운 값도 함께 갱신되고 사용자가 직접 수정한 값만 유지.
+  프리셋은 확장 가능 — 새 제조사는 `VendorPresets.cs`에 항목 하나만 추가하면 드롭다운에 반영
 - SpecEditor: 고정값 필드 드롭다운 편집 — 엔드포인트 그룹/메서드, 콜백 메서드, 모델 종류, 프로퍼티 타입/항목타입
 - 스펙 작성 가이드 (`docs/spec-writing-guide.md`) — 가상 벤더 SampleBot을 탭별로 따라 만드는 예시 문서
 - 튜토리얼 완전 예제 (`examples/tutorial.middleware-spec.json`) — 스키마의 모든 필드를 포함,
@@ -96,7 +97,7 @@
 ### 추가
 
 - 1단계 — 미들웨어 스펙 스키마 (JSON Schema draft 2020-12, $defs 16개) + 유효 예제 2건 + 의존성 0 검증기
-- 2단계 — 4벤더 브랜치 정규화 분석기 (`tools/analyze-branches.mjs`)
+- 2단계 — 템플릿 정규화 분석 (브랜치 분석기는 공개 샘플 정리 과정에서 제거)
 - 3단계 — SpecGen.Core 공유 라이브러리 (스펙 POCO·검증·Scriban 렌더) + CLI 생성기
 - 4단계 — WPF 스펙 편집기 (SpecEditor)
 - 5단계 — 채널 계열 템플릿 12종 (MQTT/AMQP/OPC-UA/Modbus Port/Adapter/Client)

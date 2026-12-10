@@ -117,9 +117,11 @@ public partial class HelpWindow : Window
         _content["basic"] =
         [
             H("기본정보 탭"),
-            Bullet("벤더명 — 드롭다운에서 SampleBot을 고르면 검증된 기본값 " +
-                   "(시스템명·근거 문서·프로젝트명·타이밍 등)이 자동 채워집니다. " +
+            Bullet("벤더명 — 드롭다운에서 SampleBot/Tusk/KUKA/Omron/Dambach를 고르면 " +
+                   "검증된 기본값(시스템명·근거 문서·프로젝트명·타이밍 등)이 자동 채워집니다. " +
                    "직접 입력도 가능합니다."),
+            Bullet("프리셋은 확장 가능 — 새 제조사는 generator/SpecEditor/VendorPresets.cs에 " +
+                   "항목 하나만 추가하면 드롭다운에 자동 반영됩니다."),
             Bullet("시스템명 — 생성 코드의 주석과 프로젝트 메타에 사용"),
             Bullet("근거 문서 — 예: 'SampleBot API v1.0'. 생성된 Endpoints.cs 주석에 기록됨"),
             Bullet("실기 검증 완료 — 실장비 캡처와 스펙 대조(frame-check)를 마쳤으면 체크. " +
@@ -236,8 +238,6 @@ public partial class HelpWindow : Window
             P("실장비에서 캡처한 hex 프레임을 스펙과 대조해 STX/ETX/LEN/CHK와 " +
               "필드 정의가 실제와 일치하는지 확인합니다. 전부 통과하면 " +
               "specDocVerified=true로 갱신하세요. CHK 불일치는 종료코드 1이라 CI 게이트로 쓸 수 있습니다."),
-            H2("4) 브랜치 정규화 분석 (참고용)"),
-            Code("node tools/analyze-branches.mjs <4벤더 브랜치가 있는 폴더>"),
         ];
     }
 
