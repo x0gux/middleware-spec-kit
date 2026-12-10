@@ -7,7 +7,7 @@ namespace SpecGen.Runtime.Tests;
 public class RestTransportFactoryTests
 {
     [Fact]
-    public async Task Create_TuskSpec_WiresLoginSession_EndToEnd()
+    public async Task Create_SampleBotSpec_WiresLoginSession_EndToEnd()
     {
         var handler = new TestHttpHandler(request => request.RequestUri!.AbsolutePath switch
         {
@@ -22,7 +22,7 @@ public class RestTransportFactoryTests
         });
 
         using var client = new HttpClient(handler);
-        var spec = SpecService.Load(Path.Combine(TestHarness.RepoRoot, "examples", "tusk.middleware-spec.json"));
+        var spec = SpecService.Load(Path.Combine(TestHarness.RepoRoot, "examples", "tutorial.middleware-spec.json"));
         var transport = RestTransportFactory.Create(spec, new RestTransportOptions
         {
             Variables = new Dictionary<string, string>

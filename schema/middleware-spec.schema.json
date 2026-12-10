@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://axbis/middleware-spec.schema.json",
+  "$id": "https://x0gux.github.io/middleware-spec-kit/schema/middleware-spec.schema.json",
   "title": "Middleware Protocol Spec",
-  "description": "벤더 ACS/ECS 문서를 구조화한 미들웨어 생성용 스펙. 4개 벤더 브랜치(Dambach/Kuka/Omron/Tusk) 역분석 기반.",
+  "description": "벤더 ACS/ECS 문서를 구조화한 미들웨어 생성용 스펙. 가상 벤더 SampleBot 예제 기반.",
   "type": "object",
   "required": ["specVersion", "meta", "channels"],
   "additionalProperties": false,
@@ -15,11 +15,11 @@
       "required": ["vendorName", "systemName"],
       "additionalProperties": false,
       "properties": {
-        "vendorName": { "type": "string", "description": "벤더명 (예: Tusk, KUKA, Omron, Dambach)" },
-        "systemName": { "type": "string", "description": "상대 시스템 제품명 (예: Tusk ACS, K-MReS)" },
-        "specDoc": { "type": "string", "description": "근거 문서 (예: Lothar API v5.8)" },
+        "vendorName": { "type": "string", "description": "벤더명 (예: SampleBot)" },
+        "systemName": { "type": "string", "description": "상대 시스템 제품명 (예: SampleBot ACS)" },
+        "specDoc": { "type": "string", "description": "근거 문서 (예: SampleBot API v1.0)" },
         "specDocVerified": { "type": "boolean", "default": false, "description": "실기 트래픽으로 문서 검증 완료 여부" },
-        "projectName": { "type": "string", "description": "생성될 솔루션명 (예: Tusk_Middleware)" },
+        "projectName": { "type": "string", "description": "생성될 솔루션명 (예: SampleBot_Middleware)" },
         "rootNamespace": { "type": "string", "default": "Middleware" },
         "logoFile": { "type": "string", "description": "Desktop UI 로고 파일 경로" }
       }
@@ -285,8 +285,8 @@
         "enabled": { "type": "boolean" },
         "broker": { "type": "string" },
         "topics": { "type": "array", "items": { "type": "string" } },
-        "clientId": { "type": "string", "description": "MQTT Client ID (예: TuskHMI, KukaHMI) — MQTTClient.cs 생성에 사용" },
-        "defaultSubscribeTopic": { "type": "string", "description": "기본 구독 토픽 (예: tusk/example/signal)" }
+        "clientId": { "type": "string", "description": "MQTT Client ID (예: SampleHMI) — MQTTClient.cs 생성에 사용" },
+        "defaultSubscribeTopic": { "type": "string", "description": "기본 구독 토픽 (예: samplebot/example/signal)" }
       }
     },
 
@@ -299,7 +299,7 @@
         "host": { "type": "string" },
         "queue": { "type": "string" },
         "connectionName": { "type": "string", "description": "AMQP 연결 이름 — AMQPClient.cs 생성에 사용" },
-        "defaultSubscribeQueue": { "type": "string", "description": "기본 구독 큐 (예: kuka.example.signal)" }
+        "defaultSubscribeQueue": { "type": "string", "description": "기본 구독 큐 (예: samplebot.example.signal)" }
       }
     },
 
@@ -467,7 +467,7 @@
             "maxFrameSize": { "type": "integer", "minimum": 1 },
             "lengthOffset": { "type": "integer", "minimum": 0, "description": "LEN 필드 위치" },
             "msgIdOffset": { "type": "integer", "minimum": 0, "default": 4, "description": "MSG_ID 필드 시작 오프셋 (기본 4: [STX][TYPE][LEN][SEQ][MSG_ID...])" },
-            "lengthIncludesChk": { "type": "boolean", "default": false, "description": "Tusk 사례: CHK 포함 여부 스펙과 실기가 달랐던 항목" }
+            "lengthIncludesChk": { "type": "boolean", "default": false, "description": "CHK 포함 여부 스펙과 실기가 달랐던 사례를 반영한 옵션" }
           }
         },
         "messages": {

@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
-using Core.Network;
+using Vendor.Network;
 
 namespace {{ spec.meta.rootNamespace }}
 {
@@ -12,7 +12,7 @@ namespace {{ spec.meta.rootNamespace }}
     /// </summary>
     internal class AMQPClient
     {
-        private readonly Core.Network.AMQP.AMQPClient amqpClient = new();
+        private readonly Vendor.Network.AMQP.AMQPClient amqpClient = new();
 
         private const string DefaultConnectionName = "{{ if spec.channels.amqp.connectionName }}{{ spec.channels.amqp.connectionName }}{{ else }}HMI{{ end }}";
         private const string DefaultSubscribeQueue = "{{ if spec.channels.amqp.defaultSubscribeQueue }}{{ spec.channels.amqp.defaultSubscribeQueue }}{{ else }}example.signal{{ end }}";

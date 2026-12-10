@@ -164,23 +164,28 @@ test('hex 파싱: 공백/쉼표/0x 접두사/주석/빈 줄', () => {
 
 // ── 실제 저장소 산출물 회귀 ──────────────────────────────────
 
-test('Tusk 스펙 + 실측 캡처(actual) → fail 0, warn 0', () => {
-  const spec = JSON.parse(readFileSync(join(repoRoot, 'examples/tusk.middleware-spec.json'), 'utf8'));
+test('SampleBot 스펙 + 캡처(actual) → fail 0, warn 0', () => {
+  const spec = JSON.parse(readFileSync(join(repoRoot, 'examples/tutorial.middleware-spec.json'), 'utf8'));
   const ctx = loadSpec(spec);
-  const lines = readFileSync(join(repoRoot, 'examples/captures/machinestatus-actual.hex'), 'utf8')
+  const lines = readFileSync(join(repoRoot, 'examples/captures/samplebot-tutorial.hex'), 'utf8')
     .split('\n').filter(l => l.trim() && !l.startsWith('#'));
-  const r = checkFrame({ label: 'actual', line: lines[0], bytes: parseFrames(lines[0])[0].bytes }, ctx);
-  assert.equal(r.fail, 0, r.findings.join('\n'));
-  assert.equal(r.warn, 0, r.findings.join('\n'));
+  const first = checkFrame({ label: 'actual', line: lines[0], bytes: parseFrames(lines[0])[0].bytes }, ctx);
+  assert.equal(first.fail, 0, first.findings.join('\n'));
+  assert.equal(first.warn, 0, first.findings.join('\n'));
+
+  const second = checkFrame({ label: 'actual', line: lines[1], bytes: parseFrames(lines[1])[0].bytes }, ctx);
+  assert.equal(second.fail, 0, second.findings.join('\n'));
+  assert.equal(second.warn, 0, second.findings.join('\n'));
 });
 
-test('문서값 캡처(docvalue) → LEN 경고 1건 (MachineStatus 사례 재현)', () => {
-  const spec = JSON.parse(readFileSync(join(repoRoot, 'examples/tusk.middleware-spec.json'), 'utf8'));
+test('SampleBot 캡처 CHK 손상 → fail 1', () => {
+  const spec = JSON.parse(readFileSync(join(repoRoot, 'examples/tutorial.middleware-spec.json'), 'utf8'));
   const ctx = loadSpec(spec);
-  const line = readFileSync(join(repoRoot, 'examples/captures/machinestatus-docvalue.hex'), 'utf8')
+  const line = readFileSync(join(repoRoot, 'examples/captures/samplebot-tutorial.hex'), 'utf8')
     .split('\n').find(l => l.trim() && !l.startsWith('#'));
-  const r = checkFrame({ label: 'docvalue', line, bytes: parseFrames(line)[0].bytes }, ctx);
-  assert.equal(r.fail, 0);
-  assert.equal(r.warn, 1);
-  assert.ok(r.findings.some(m => m.includes('문서 오류 패턴')));
+  const bytes = parseFrames(line)[0].bytes;
+  bytes[bytes.length - 2] ^= 0xFF; // CHK 손상
+  const r = checkFrame({ label: 'broken', line, bytes }, ctx);
+  assert.equal(r.fail, 1);
+  assert.ok(r.findings.some(m => m.includes('CHK 불일치')));
 });

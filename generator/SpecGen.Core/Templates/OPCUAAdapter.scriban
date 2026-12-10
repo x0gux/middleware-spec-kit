@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 
-using Core.Network;
+using Vendor.Network;
 
 // 작성 가이드
 // 로직 추가 뒤에 "수정"으로 표기된 부분은 시작 미션 발행 등의 로직을 추가하여 적용

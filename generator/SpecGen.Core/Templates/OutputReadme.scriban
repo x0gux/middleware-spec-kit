@@ -22,7 +22,7 @@
 
 이 코드는 아래 요소를 **참조만** 합니다. 폴더 자체에는 없으며, 템플릿 솔루션/패키지에서 제공됩니다:
 
-- `Middleware_Library` 템플릿 솔루션 — `.csproj`, `App.config`, DI 등록, Desktop 호스트
+- 템플릿 솔루션 — `.csproj`, `App.config`, DI 등록, Desktop 호스트
   (생성 파일을 해당 프로젝트 폴더 구조에 맞게 복사)
 {{ if spec.channels && spec.channels.restClient && spec.channels.restClient.enabled }}- `SpecGen.Runtime` — `Middleware/Hosting/*.cs`가 사용하는 런타임 라이브러리.
   미들웨어 `.csproj`에 프로젝트 참조 또는 패키지 참조를 추가해야 합니다:
@@ -33,7 +33,7 @@
 
   `SpecGen.Runtime`은 `Microsoft.AspNetCore.App` 프레임워크 참조(HTTP callback 호스트)와
   `Microsoft.Data.Sqlite`(옵트인 멱등 저장소)를 포함합니다.
-{{ end }}- `Core.Network` NuGet 패키지 — 이벤트 인자 타입(ConnectEventArgs 등)과
+{{ end }}- `Vendor.Network` NuGet 패키지 — 이벤트 인자 타입(ConnectEventArgs 등)과
   MQTT/OPC-UA 전송 엔진
 - `MiddlewareData` / `MiddlewareDataStore` — 연결 상태 플래그·데이터 저장소 (템플릿 프로젝트)
 - `Program.cs` / Orchestrator — DI 배선, Desktop 호스트 수명주기{{ if spec.channels && spec.channels.restClient && spec.channels.restClient.enabled }}, 생성된 `RuntimeHost.StartAsync()` 호출{{ end }}

@@ -26,7 +26,7 @@ jobs:
         run: node --test tools/tests/*.test.mjs
 
       - name: 스펙 검증 — 유효 예제 (반드시 통과)
-        run: node tools/validate.mjs schema/middleware-spec.schema.json examples/tusk.middleware-spec.json examples/kuka.partial.middleware-spec.json
+        run: node tools/validate.mjs schema/middleware-spec.schema.json examples/tutorial.middleware-spec.json
 
       - name: 스펙 검증 — 실패 예제 (반드시 거절)
         run: |
@@ -39,11 +39,8 @@ jobs:
             fi
           done
 
-      - name: 실측 프레임 대조 — 실측 캡처 (반드시 통과)
-        run: node tools/frame-check.mjs examples/tusk.middleware-spec.json examples/captures/machinestatus-actual.hex
-
-      - name: 실측 프레임 대조 — 문서값 캡처 (WARN, 게이트는 통과)
-        run: node tools/frame-check.mjs examples/tusk.middleware-spec.json examples/captures/machinestatus-docvalue.hex
+      - name: 실측 프레임 대조 — SampleBot 캡처 (반드시 통과)
+        run: node tools/frame-check.mjs examples/tutorial.middleware-spec.json examples/captures/samplebot-tutorial.hex
 
   # ── .NET 생성기 (빌드 + xUnit) ────────────────────────────────
   dotnet:
@@ -71,13 +68,13 @@ jobs:
           -c Release --no-build
           --filter "FullyQualifiedName~RuntimeConformanceTests"
 
-      - name: CLI 스모크 — Tusk 스펙 코드 생성
+      - name: CLI 스모크 — SampleBot 스펙 코드 생성
         run: |
           cd generator/SpecGen
-          dotnet run -c Release --no-build -- ../../examples/tusk.middleware-spec.json "$RUNNER_TEMP/specgen-out"
+          dotnet run -c Release --no-build -- ../../examples/tutorial.middleware-spec.json "$RUNNER_TEMP/specgen-out"
           test -f "$RUNNER_TEMP/specgen-out/Middleware/Shared/Contracts/Endpoints.cs"
           test -f "$RUNNER_TEMP/specgen-out/Middleware/Hosting/RuntimeHost.cs"
-          echo "✓ 20개 파일 생성 확인 (기본 8 + 채널 9 + 런타임 3)"
+          echo "✓ SampleBot 스펙 코드 생성 확인"
 
       - name: 생성 미들웨어 E2E — RuntimeHost callback + SQLite 멱등
         run: bash tools/generated-host-smoke.sh

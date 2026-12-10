@@ -11,8 +11,8 @@
  * 사용법:
  *   node frame-check.mjs <spec.json> <hex문자열 | hex파일...>
  *   hex 형식: 공백/쉼표/개행 허용, 0x 접두사 허용
- *     예: node frame-check.mjs examples/tusk.middleware-spec.json "02 4D 0B 01 03 ED ..."
- *     예: node frame-check.mjs examples/tusk.middleware-spec.json capture1.hex capture2.hex
+ *     예: node frame-check.mjs examples/tutorial.middleware-spec.json "02 4D 0B 01 03 ED ..."
+ *     예: node frame-check.mjs examples/tutorial.middleware-spec.json capture1.hex capture2.hex
  *
  * 종료코드: 0=전부 통과(경고 포함), 1=FAIL 존재
  *

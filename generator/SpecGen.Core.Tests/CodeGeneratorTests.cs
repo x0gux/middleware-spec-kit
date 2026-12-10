@@ -43,7 +43,7 @@ public class CodeGeneratorTests : IDisposable
         Channels = new ChannelsConfig
         {
             Mqtt = mqttEnabled
-                ? new MqttConfig { Enabled = true, Broker = "10.0.0.5", ClientId = "TestHMI", DefaultSubscribeTopic = "tusk/test/signal" }
+                ? new MqttConfig { Enabled = true, Broker = "10.0.0.5", ClientId = "TestHMI", DefaultSubscribeTopic = "samplebot/test/signal" }
                 : null,
             Amqp = amqpEnabled
                 ? new AmqpConfig { Enabled = true, Host = "10.0.0.6", ConnectionName = "TestAmqp" }
@@ -284,7 +284,7 @@ public class CodeGeneratorTests : IDisposable
 
         var client = File.ReadAllText(Path.Combine(_outDir, "Middleware/Communication/Infrastructure/IOT/MQTTClient.cs"));
         Assert.Contains("TestHMI", client);           // 스펙의 clientId 주입
-        Assert.Contains("tusk/test/signal", client);  // 구독 토픽 주입
+        Assert.Contains("samplebot/test/signal", client);  // 구독 토픽 주입
     }
 
     [Fact]
@@ -304,7 +304,7 @@ public class CodeGeneratorTests : IDisposable
 
         var readme = File.ReadAllText(Path.Combine(_outDir, "README.generated.md"));
         Assert.Contains("어셈블리 전 체크리스트", readme);
-        Assert.Contains("Core.Network", readme);                       // 외부 의존성 안내
+        Assert.Contains("Vendor.Network", readme);                       // 외부 의존성 안내
         Assert.Contains("Middleware/Application/ProcessLogic.cs", readme); // 생성 파일 목록
         Assert.Contains("MQTT 브로커 — clientId `TestHMI`", readme);   // 채널 조건부 정보
         Assert.Contains("수작업 구현 필요", readme);                    // TODO 위치 안내

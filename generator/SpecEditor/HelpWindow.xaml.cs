@@ -117,16 +117,16 @@ public partial class HelpWindow : Window
         _content["basic"] =
         [
             H("기본정보 탭"),
-            Bullet("벤더명 — 드롭다운에서 Tusk/KUKA/Omron/Dambach를 고르면 검증된 기본값 " +
+            Bullet("벤더명 — 드롭다운에서 SampleBot을 고르면 검증된 기본값 " +
                    "(시스템명·근거 문서·프로젝트명·타이밍 등)이 자동 채워집니다. " +
-                   "벤더를 바꾸면 프리셋이 채운 값도 함께 갱신되고, 직접 수정한 값은 유지됩니다."),
+                   "직접 입력도 가능합니다."),
             Bullet("시스템명 — 생성 코드의 주석과 프로젝트 메타에 사용"),
-            Bullet("근거 문서 — 예: 'Lothar API v5.8'. 생성된 Endpoints.cs 주석에 기록됨"),
+            Bullet("근거 문서 — 예: 'SampleBot API v1.0'. 생성된 Endpoints.cs 주석에 기록됨"),
             Bullet("실기 검증 완료 — 실장비 캡처와 스펙 대조(frame-check)를 마쳤으면 체크. " +
                    "배포 허용 게이트 역할"),
             Bullet("프로젝트명 / 루트 네임스페이스 — 생성될 솔루션·네임스페이스 결정 " +
-                   "(프리셋이 예: Tusk_Middleware 형태로 채움)"),
-            P("팁: 프로젝트명은 실제 납품 명칭(예: Tusk_Middleware)과 일치시키면 " +
+                   "(프리셋이 예: SampleBot_Middleware 형태로 채움)"),
+            P("팁: 프로젝트명은 실제 납품 명칭(예: SampleBot_Middleware)과 일치시키면 " +
               "생성 후 파일/폴더 이름만 맞추면 됩니다."),
         ];
 
@@ -179,7 +179,7 @@ public partial class HelpWindow : Window
             Bullet("enum참조 — 타입이 enum일 때 열거형 탭의 이름"),
             Bullet("모델참조 — 타입이 object(또는 array+object)일 때 다른 모델 이름"),
             Bullet("Nullable — 값 타입(int 등)에만 C# '?'가 붙음. string은 원래 nullable 취급"),
-            Bullet("기본값 — 생성 코드의 초기화 식 (예: 50, KUKA, true)"),
+            Bullet("기본값 — 생성 코드의 초기화 식 (예: 50, \"SampleBot\", true)"),
             Warn("참조 무결성이 검증됩니다: enumRef/modelRef는 실제 존재하는 이름이어야 하며, " +
                  "없으면 검증 오류로 생성이 막힙니다."),
         ];
@@ -225,7 +225,7 @@ public partial class HelpWindow : Window
         [
             H("CLI 도구 — 편집기 없이 쓰는 고급 기능"),
             H2("1) 스펙 JSON 검증"),
-            Code("node tools/validate.mjs schema/middleware-spec.schema.json examples/tusk.middleware-spec.json"),
+            Code("node tools/validate.mjs schema/middleware-spec.schema.json examples/tutorial.middleware-spec.json"),
             H2("2) 코드 생성 (CLI)"),
             Code("cd generator/SpecGen\ndotnet run -- <spec.json> <출력폴더>          # 검증 포함\ndotnet run -- <spec.json> <출력폴더> --skip-validate # 강제"),
             H2("3) 실측 프레임 대조 — 배포 게이트"),

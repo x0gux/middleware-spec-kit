@@ -3,8 +3,8 @@
 벤더 ACS/ECS 문서를 **구조화된 스펙(JSON)** 으로 입력받아, 미들웨어 코드 생성의 기준이 되는
 스키마 + 예제 + 검증기 모음.
 
-> 기반: `AxbisRobotics/Middleware_Library` 4개 벤더 브랜치(Dambach/Kuka/Omron/Tusk) 역분석.
-> 브랜치 간 공통 구조(헥사고날 아키텍처)가 템플릿 후보, 차이 부분이 스펙 항목이 됨.
+> 이 저장소는 가상 벤더 **SampleBot** 예제를 기준으로 만든 공개 샘플입니다.
+> 헥사고날 아키텍처의 공통 구조를 템플릿으로 추출하고, 벤더별 차이는 스펙 항목으로 분리했습니다.
 
 [![CI](https://github.com/x0gux/middleware-spec-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/x0gux/middleware-spec-kit/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -21,7 +21,7 @@
 node --test tools/tests/*.test.mjs
 
 # 유효 예제 통과 + 실패 예제 6건이 반드시 거절되는지
-node tools/validate.mjs schema/middleware-spec.schema.json examples/tusk.middleware-spec.json examples/kuka.partial.middleware-spec.json
+node tools/validate.mjs schema/middleware-spec.schema.json examples/tutorial.middleware-spec.json
 
 # C# 테스트 83건 (SpecGen 42 + Runtime 41, xUnit — net8.0/net10.0)
 cd generator && dotnet test MiddlewareSpecKit.slnx
@@ -33,7 +33,7 @@ cd generator && dotnet test SpecGen.Runtime.Tests/SpecGen.Runtime.Tests.csproj \
 
 푸시·PR마다 GitHub Actions가 전부 실행합니다 (`.github/workflows/ci.yml`):
 Node 20/22 매트릭스 테스트, 유효/실패 예제 게이트, 실측 프레임 대조,
-.NET 빌드 + xUnit + 런타임 적합성 13검사 + CLI 스모크(Tusk 스펙 → 20개 파일) +
+.NET 빌드 + xUnit + 런타임 적합성 13검사 + CLI 스모크(SampleBot 스펙 → 20개 파일) +
 **생성된 `RuntimeHost` 실제 실행 E2E**(HTTP callback 수신 + SQLite 멱등 중복 억제).
 
 ---
@@ -45,18 +45,15 @@ middleware-spec-kit/
 ├── schema/
 │   └── middleware-spec.schema.json   ← 스펙 정의 (JSON Schema draft 2020-12)
 ├── examples/
-│   ├── tusk.middleware-spec.json     ← Tusk ACS 전체 예제 (실제 코드에서 추출)
-│   ├── kuka.partial.middleware-spec.json ← KUKA K-MReS 부분 예제 (mission 기반, 구조가 다른 벤더)
-│   ├── tutorial.middleware-spec.json ← 튜토리얼 완전 예제 — 스키마의 모든 필드 포함 (가이드용)
+│   ├── tutorial.middleware-spec.json ← SampleBot 튜토리얼 완전 예제 — 스키마의 모든 필드 포함
 │   ├── invalid/                      ← 실패 예제 6건 (CI에서 "반드시 거절" 단정)
-│   └── captures/                     ← 실측 캡처 샘플 (MachineStatus LEN 사례 + 튜토리얼 프레임)
+│   └── captures/                     ← SampleBot 튜토리얼 프레임 캡처 샘플
 ├── docs/
 │   ├── spec-writing-guide.md         ← 스펙 작성 가이드 (SampleBot 예제 따라 만들기)
 │   └── runtime-conformance.md        ← 런타임 코어·적합성 테스트 사용 가이드
 ├── tools/
 │   ├── validate.mjs                  ← 의존성 없는 JSON 검증기 (Node 내장만 사용)
 │   ├── frame-check.mjs               ← 실측 캡처 프레임 vs 스펙 대조 검증기
-│   ├── analyze-branches.mjs          ← 4벤더 브랜치 정규화 분석기
 │   ├── generated-host-smoke.sh       ← 생성 RuntimeHost 실제 실행 E2E (콜백+SQLite 멱등)
 │   └── tests/                        ← node:test 테스트 (검증기·디코드·CHK·종료코드 게이트)
 ├── generator/
@@ -75,7 +72,7 @@ middleware-spec-kit/
 
 ## 스펙 섹션 ↔ 생성 대상 매핑
 
-| 스펙 섹션 | 생성 대상 (Middleware_Library 기준) | 자동화율 |
+| 스펙 섹션 | 생성 대상 (SampleBot 템플릿 기준) | 자동화율 |
 |---|---|---|
 | `meta` | 솔루션명, 네임스페이스, Desktop 로고 | 100% |
 | `channels.*` | App.config, Network.Json, DI 등록, 인프라 클라이언트 골격, `restClient` → `RestTransportFactory` 연결 | ~70% |
@@ -98,10 +95,10 @@ middleware-spec-kit/
 
 ```bash
 # 스펙 검증
-node tools/validate.mjs schema/middleware-spec.schema.json examples/tusk.middleware-spec.json
+node tools/validate.mjs schema/middleware-spec.schema.json examples/tutorial.middleware-spec.json
 
 # 결과
-# ✅ examples/tusk.middleware-spec.json — 스펙 유효
+# ✅ examples/tutorial.middleware-spec.json — 스펙 유효
 ```
 
 ### 검증기가 잡는 오류 예시
@@ -115,7 +112,7 @@ node tools/validate.mjs schema/middleware-spec.schema.json examples/tusk.middlew
 
 ---
 
-## 스펙 설계 시 반영된 실전 규칙 (Tusk_MW에서 배운 것)
+## 스펙 설계 시 반영된 실전 규칙 (SampleBot 예제 기준)
 
 스키마의 설명 필드와 기본값에 운영 교훈이 녹아 있음:
 
@@ -168,7 +165,7 @@ SpecGen.Runtime
 - `HttpCallbackHost` — 스펙 callback 경로 자동 매핑, `X-Idempotent-Replay` 중복 표시
 - `SqliteIdempotencyStore` — 프로세스 재시작 후에도 성공 응답 재사용, lease 기반 인수
 - `SpecGen.Runtime.Conformance` — `InMemoryTransport` + **13개 적합성 검사**
-- `SpecGen.Runtime.Tests` — xUnit **41건** (재시도·멱등·콜백·HTTP 호스트·인증·Tusk end-to-end·적합성)
+- `SpecGen.Runtime.Tests` — xUnit **41건** (재시도·멱등·콜백·HTTP 호스트·인증·SampleBot end-to-end·적합성)
 
 ```csharp
 var transport = RestTransportFactory.Create(spec, new RestTransportOptions
@@ -179,7 +176,7 @@ var transport = RestTransportFactory.Create(spec, new RestTransportOptions
         ["amrPort"] = "7777",
     },
     UserName = "operator",
-    Password = Environment.GetEnvironmentVariable("TUSK_PASSWORD")!,
+    Password = Environment.GetEnvironmentVariable("SampleBot_PASSWORD")!,
 });
 
 await using var runtime = new RuntimeBuilder(spec)
@@ -213,10 +210,10 @@ var response = await runtime.InvokeAsync("CreateTask", new { task_id = "T-001" }
 
 ```bash
 # 캡처 파일(줄당 1프레임) 검증
-node tools/frame-check.mjs examples/tusk.middleware-spec.json examples/captures/machinestatus-actual.hex
+node tools/frame-check.mjs examples/tutorial.middleware-spec.json examples/captures/samplebot-tutorial.hex
 
 # hex 문자열 직접 입력
-node tools/frame-check.mjs examples/tusk.middleware-spec.json "02 4D 0B 01 03 ED ..."
+node tools/frame-check.mjs examples/tutorial.middleware-spec.json "02 4D 0B 01 03 ED ..."
 ```
 
 ### 검증 항목
@@ -291,22 +288,16 @@ dotnet run
 
 ## 2단계 결과: Scriban 생성기 (generator/SpecGen)
 
-### 브랜치 정규화 분석 (tools/analyze-branches.mjs)
+### 템플릿 정규화 결과
 
-벤더 토큰(이름/로고) 치환 후 남는 차이로 측정한 4브랜치 비교:
-
-| 판정 | 파일 수 | 의미 |
-|---|---|---|
-| 완전동일 | 9 | 무변경 복사 템플릿 |
-| 고템플릿(≤20% 차이) | 20 | 소량 치환만으로 생성 가능 (Ports, MQTT/AMQP/PLC/Enterprise 클라이언트 등) |
-| 부분(21~60%) | 18 | 골격 생성 + 부분 수작업 (Orchestrator, MainWindow, AMR 어댑터) |
-| 벤더전용(>60%) | 12 | 수작업 영역 (Contracts 모델 전부, ProcessLogic, map_Default.json) |
+가상 벤더 SampleBot 예제를 기준으로, 공통 구조(헥사고날 아키텍처)를 템플릿으로 추출하고
+벤더별 차이는 스펙 항목으로 분리했습니다.
 
 ### 생성기 사용법
 
 ```bash
 cd generator/SpecGen
-dotnet run -- ../../examples/tusk.middleware-spec.json <출력디렉터리>
+dotnet run -- ../../examples/tutorial.middleware-spec.json <출력디렉터리>
 ```
 
 템플릿 23종 — 기본 8종 + 채널 계열 12종 + 런타임 연결 3종, `generator/SpecGen.Core/Templates/`에 있으며
@@ -314,13 +305,11 @@ dotnet run -- ../../examples/tusk.middleware-spec.json <출력디렉터리>
 `Endpoints.cs` · `ApiEnums.cs` · `ApiRequestModels.cs` · `ApiResponseModels.cs` · `ProcessLogic.cs` · `Network.Json` · `schema.sql` · `README.generated.md` + MQTT/AMQP/OPC-UA/Modbus Port·Adapter·Client 12종 +
 `GeneratedApiClient.cs` · `ProcessLogicCallbackHandler.cs` · `RuntimeHost.cs`(REST client 스펙 전용)
 
-### 검증 결과 (tusk.middleware-spec.json 기준)
+### 검증 결과 (tutorial.middleware-spec.json 기준)
 
-- **실제 Tusk 브랜치 API 경로 커버리지: 17/17 (100%)**
-- Endpoints.cs 코드 구조 일치율: 76% (차이 = WebSocketRequestPayloads 클래스 등 보조 요소)
-- KUKA 스펙으로도 동일 파이프라인 동작 (크로스벤더 재사용 입증) —
-  생성된 `SubmitMissionRequestBody`는 실제 KUKA 브랜치와 필드·기본값("KUKA", 50, MissionType.MOVE)까지 일치
+- SampleBot 스펙 기준 endpoint/callback 경로를 스펙에서 추출해 생성
 - 생성기 내장 품질 검사: 중복 경로/ID 경고 (예: endpoint와 callback에 같은 path 등록 시)
+- 생성 결과는 `Middleware/Hosting/RuntimeHost.cs`까지 포함해 `SpecGen.Runtime`에 실제로 연결됨
 
 ### 생성기 개발 중 발견한 스키마 개선사항 (검증 사이클이 작동한 사례)
 
@@ -379,18 +368,17 @@ await host.StartAsync();
 
 ## 4단계 결과: 채널 계열 템플릿 12종 (Port/Adapter/Client)
 
-### 정규화 분석이 밝힌 사실
+### 템플릿 파라미터
 
-고템플릿 20종의 실제 차이는 **주석 표현·공백·상수 2~4개** 수준이었음:
+채널 템플릿의 차이는 **주석 표현·공백·식별 상수 2~4개** 수준으로 정리했습니다:
 
-| 파일 | 브랜치 간 실제 차이 |
+| 파일 | 스펙에서 주입하는 값 |
 |---|---|
-| IMQTTPort/IModbusPort | 주석 문구만 (구독↔토픽 구독 등) — 코드 100% 동일 |
-| OPCUAClient | 공백 1개 |
-| MQTTClient/AMQPClient | **상수 2개씩** (DefaultClientId "HMI"↔"KukaHMI", 구독 토픽/큐) |
-| 나머지 Adapter들 | 주석·빈 줄 |
+| MQTTClient | clientId(예: "SampleHMI"), 구독 토픽 |
+| AMQPClient | connectionName, 구독 큐 |
+| OPCUAClient/MODBUSClient | 호스트/포트 |
 
-→ **Tusk 브랜치를 표준 템플릿으로 채택**, 유일한 파라미터는 MQTT/AMQP 식별 상수.
+→ **SampleBot 템플릿을 표준으로 채택**, 유일한 파라미터는 MQTT/AMQP 식별 상수.
 
 ### 추가된 템플릿 (채널 게이팅 — spec.channels.X.enabled가 true일 때만 생성)
 
@@ -403,13 +391,12 @@ await host.StartAsync();
 
 ### 검증 결과
 
-- Tusk 스펙 생성 20개 파일 (기본 8 + MQTT/OPC-UA/Modbus 9 + 런타임 연결 3, AMQP 비활성→미생성 ✓)
-- **실제 Tusk 브랜치와 채널 템플릿 8/9 바이트 수준 완전일치**
-  - MQTTClient 1개만 의도된 차이: 스펙의 clientId("TuskHMI")/토픽 주입
+- SampleBot 스펙 생성 17개 파일 (기본 8 + MQTT/OPC-UA 6 + 런타임 연결 3, AMQP/Modbus 비활성→미생성 ✓)
+- MQTTClient 1개만 의도된 차이: 스펙의 clientId("SampleHMI")/토픽 주입
 - BOM 유무도 템플릿 원본 그대로 재현 (OPCUAAdapter만 BOM 보유 — 감지 후 재현)
 - 네임스페이스는 `{{ spec.meta.rootNamespace }}`로 파라미터화
 
-> 생성된 채널 파일은 Axbis의 `Core.Network` NuGet 패키지(이벤트 인자 타입 등)를 참조하므로
+> 생성된 채널 파일은 `Vendor.Network` NuGet 패키지(이벤트 인자 타입 등)를 참조하므로
 > 그 환경에서 컴파일됨 — 스펙 킷 자체 빌드에는 불필요.
 
 ---

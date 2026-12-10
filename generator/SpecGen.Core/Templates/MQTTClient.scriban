@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
-using Core.Network;
+using Vendor.Network;
 
 
 namespace {{ spec.meta.rootNamespace }}
@@ -12,7 +12,7 @@ namespace {{ spec.meta.rootNamespace }}
     /// </summary>
     internal class MQTTClient
     {
-        private readonly Core.Network.MQTT.MQTTClient mqttClient = new();
+        private readonly Vendor.Network.MQTT.MQTTClient mqttClient = new();
 
         // 아래 기본값은 스펙 channels.mqtt(clientId/defaultSubscribeTopic)에서 주입된 값입니다.
         // 환경별로 달라져야 하면 주입 생성자 MQTTClient(clientId, defaultSubscribeTopic)를 사용하세요.

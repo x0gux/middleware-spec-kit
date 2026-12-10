@@ -1,4 +1,4 @@
-using Core.Network;
+using Vendor.Network;
 using System;
 
 namespace {{ spec.meta.rootNamespace }}

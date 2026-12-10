@@ -24,7 +24,7 @@
 
 | 필드 | 예시 값 | 설명 |
 |---|---|---|
-| 벤더명 (vendorName) | `SampleBot` | Tusk/KUKA/Omron/Dambach를 드롭다운에서 고르면 프리셋 기본값이 채워짐. 신규 벤더는 직접 입력 |
+| 벤더명 (vendorName) | `SampleBot` | SampleBot 프리셋을 선택하면 기본값이 채워짐. 신규 벤더는 직접 입력 |
 | 시스템명 (systemName) | `SampleBot ACS` | 상대 시스템 제품명. 생성 주석에 사용 |
 | 근거 문서 (specDoc) | `SampleBot API v1.0` | 생성된 Endpoints.cs 주석에 기록 — "이 스펙의 근거" 추적용 |
 | 실기 검증 완료 (specDocVerified) | `☐ 체크 안 함` | **실측 대조 전 절대 체크 금지** — 미체크면 배포 금지 경고 (게이트) |
@@ -189,7 +189,7 @@ const-string 클래스로 생성됩니다 (사용 예: `MissionType.MOVE.ToStrin
 | `framing.endianness` | `big` | big / little |
 | `framing.maxFrameSize` | `255` | |
 | `framing.lengthOffset / msgIdOffset` | `2` / `4` | LEN·MSG_ID 위치 (기본 4: STX/TYPE/LEN/SEQ 다음) |
-| `framing.lengthIncludesChk` | `false` | **Tusk 사례**: CHK 포함 여부를 스펙과 실기가 달랐던 항목 |
+| `framing.lengthIncludesChk` | `false` | CHK 포함 여부를 스펙과 실기가 달랐던 사례 |
 | `messages[].id / name / direction` | `257` / `HeartBeat` / `both` | direction: mw->peer / peer->mw / both |
 | `messages[].ack` | `required` 또는 `none` | StatusReport는 required, HeartBeat는 none |
 | `messages[].lengthMode` | `computed` / `fixed` | fixed면 LEN 무시하고 totalLength 고정 처리 (MachineStatus 사례) |
@@ -335,7 +335,7 @@ ProcessLogic.cs에는:
 > 📦 **생성 코드가 참조하는 외부 요소** (템플릿 솔루션/패키지에서 제공 — 폴더만 던지면 컴파일 안 됨):
 > 이 목록은 매 생성마다 출력폴더의 `README.generated.md`에도 자동 포함됩니다.
 > - `SpecGen.Runtime` — 런타임 연결 3종이 사용(ASP.NET Core HTTP 호스트 + SQLite 어댑터 포함)
-> - `Core.Network` 패키지 — 이벤트 인자 타입(ConnectEventArgs 등), MQTT/OPC-UA 전송 엔진
+> - `Vendor.Network` 패키지 — 이벤트 인자 타입(ConnectEventArgs 등), MQTT/OPC-UA 전송 엔진
 > - `MiddlewareData` / `MiddlewareDataStore` — 연결 상태 플래그·데이터 저장소 (템플릿 프로젝트)
 > - 엔트리포인트/호스트 — DI 배선·`RuntimeHost.StartAsync()` 호출 (Program.cs 등, 템플릿 프로젝트)
 > - `Properties/`(AssemblyInfo·launchSettings) — SDK 프로젝트가 자동 생성하므로 생성 대상에서 제외

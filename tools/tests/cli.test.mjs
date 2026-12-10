@@ -26,9 +26,9 @@ const runExpectFail = (...args) => {
   return 0;
 };
 
-test('validate.mjs — 유효 예제 2건 → 종료코드 0', () => {
+test('validate.mjs — 유효 예제 → 종료코드 0', () => {
   const out = run('tools/validate.mjs', 'schema/middleware-spec.schema.json',
-    'examples/tusk.middleware-spec.json', 'examples/kuka.partial.middleware-spec.json');
+    'examples/tutorial.middleware-spec.json');
   assert.match(out, /스펙 유효/);
 });
 
@@ -40,18 +40,18 @@ test('validate.mjs — 실패 예제 → 종료코드 1 (CI 게이트)', () => {
   }
 });
 
-test('frame-check.mjs — 실측 캡처(actual) → 종료코드 0', () => {
-  const out = run('tools/frame-check.mjs', 'examples/tusk.middleware-spec.json',
-    'examples/captures/machinestatus-actual.hex');
-  assert.match(out, /PASS 1/);
+test('frame-check.mjs — SampleBot 캡처(actual) → 종료코드 0', () => {
+  const out = run('tools/frame-check.mjs', 'examples/tutorial.middleware-spec.json',
+    'examples/captures/samplebot-tutorial.hex');
+  assert.match(out, /PASS 2/);
 });
 
 test('frame-check.mjs — CHK 손상 프레임 → 종료코드 1 (CI 게이트)', () => {
-  // 실측 프레임의 CHK 바이트를 손상해 FAIL → exit 1 재현
-  const line = readFileSync(join(repoRoot, 'examples/captures/machinestatus-actual.hex'), 'utf8')
+  // SampleBot 프레임의 CHK 바이트를 손상해 FAIL → exit 1 재현
+  const line = readFileSync(join(repoRoot, 'examples/captures/samplebot-tutorial.hex'), 'utf8')
     .split('\n').find(l => l.trim());
   const bytes = line.trim().split(/\s+/).map(t => parseInt(t, 16));
   bytes[bytes.length - 2] ^= 0xFF; // CHK 손상
   const broken = bytes.map(b => b.toString(16).padStart(2, '0')).join(' ');
-  assert.equal(runExpectFail('tools/frame-check.mjs', 'examples/tusk.middleware-spec.json', broken), 1);
+  assert.equal(runExpectFail('tools/frame-check.mjs', 'examples/tutorial.middleware-spec.json', broken), 1);
 });

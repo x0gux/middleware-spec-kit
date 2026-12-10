@@ -1,6 +1,6 @@
 using System;
 
-using Core.Network;
+using Vendor.Network;
 
 namespace {{ spec.meta.rootNamespace }}
 {

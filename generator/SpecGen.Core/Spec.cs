@@ -56,10 +56,10 @@ public sealed class MqttConfig
     public string? Broker { get; set; }
     public List<string>? Topics { get; set; }
 
-    /// <summary>MQTT Client ID (예: TuskHMI, KukaHMI)</summary>
+    /// <summary>MQTT Client ID (예: SampleHMI)</summary>
     public string? ClientId { get; set; }
 
-    /// <summary>기본 구독 토픽 (예: tusk/example/signal)</summary>
+    /// <summary>기본 구독 토픽 (예: samplebot/example/signal)</summary>
     public string? DefaultSubscribeTopic { get; set; }
 
     [JsonExtensionData]
@@ -72,10 +72,10 @@ public sealed class AmqpConfig
     public string? Host { get; set; }
     public string? Queue { get; set; }
 
-    /// <summary>AMQP 연결 이름 (예: KukaHMI)</summary>
+    /// <summary>AMQP 연결 이름 (예: SampleHMI)</summary>
     public string? ConnectionName { get; set; }
 
-    /// <summary>기본 구독 큐 (예: kuka.example.signal)</summary>
+    /// <summary>기본 구독 큐 (예: samplebot.example.signal)</summary>
     public string? DefaultSubscribeQueue { get; set; }
 
     [JsonExtensionData]

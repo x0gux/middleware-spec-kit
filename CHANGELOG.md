@@ -28,10 +28,10 @@
 - **REST 인증 어댑터** — `RestTransportFactory`가 스펙 `baseUrl` 변수와 `auth.kind`를 읽어
   `none`/`apiKey`/`loginSession` transport를 조립. `LoginSessionAuthenticator`는 Set-Cookie 세션 쿠키와
   bearer 토큰을 지원하고 401 시 재로그인 후 1회 재전송. `ApiKeyAuthenticator`는 고정 헤더 주입
-- **Tusk end-to-end 테스트** — `{amrIP}:{amrPort}` 해석 → `/login` 세션 획득 → `CreateTask` 호출까지 검증
+- **SampleBot end-to-end 테스트** — `{amrIP}:{amrPort}` 해석 → `/login` 세션 획득 → `CreateTask` 호출까지 검증
 - **`SpecGen.Runtime.Conformance`** — 전송 구현에 독립적인 재사용 적합성 키트.
   `InMemoryTransport` + 13개 검사(라우팅·성공/재시도/영구실패/타임아웃·멱등·콜백 중복·상태 매핑·생명주기)
-- **`SpecGen.Runtime.Tests`** — xUnit 41건 (재시도 정책, 메모리/SQLite 멱등 저장소, HTTP callback 호스트, 콜백 핸들러, HTTP 전송, 인증, Tusk end-to-end, 적합성 키트)
+- **`SpecGen.Runtime.Tests`** — xUnit 41건 (재시도 정책, 메모리/SQLite 멱등 저장소, HTTP callback 호스트, 콜백 핸들러, HTTP 전송, 인증, SampleBot end-to-end, 적합성 키트)
 - Node 도구 테스트 35건 (`node:test` — 검증기·프레임 디코드·CHK·CLI 종료코드 게이트)
 - C# 테스트 83건 (SpecGen 42 + Runtime 41, xUnit — SpecService 규칙 표, 템플릿 렌더, 라운드트립)
 - GitHub Actions CI (Node 20/22 매트릭스 + .NET 빌드/테스트 + 런타임 적합성 13검사 +
@@ -42,7 +42,7 @@
 - `frame-check.mjs` — crc16(CCITT-FALSE) CHK 검증 지원
 - MIT 라이선스, CONTRIBUTING.md, CHANGELOG.md, .editorconfig
 - SpecEditor: 개요(대시보드) 탭, 단계별 워크플로 표시, 상태 표시줄·수정 표시, 단축키(Ctrl+S/O, F5), 테마 정비
-- SpecEditor: 벤더 프리셋 — Tusk/KUKA/Omron/Dambach 선택 시 검증된 기본값(시스템명·프로젝트명·타이밍 등)을 자동 채움.
+- SpecEditor: 벤더 프리셋 — SampleBot 선택 시 검증된 기본값(시스템명·프로젝트명·타이밍 등)을 자동 채움.
   벤더를 바꾸면 프리셋이 채운 값도 함께 갱신되고 사용자가 직접 수정한 값만 유지
 - SpecEditor: 고정값 필드 드롭다운 편집 — 엔드포인트 그룹/메서드, 콜백 메서드, 모델 종류, 프로퍼티 타입/항목타입
 - 스펙 작성 가이드 (`docs/spec-writing-guide.md`) — 가상 벤더 SampleBot을 탭별로 따라 만드는 예시 문서
@@ -56,7 +56,7 @@
   ResultType → SUCCESS/FAIL case)로 변환 — 완성도 리포트 P2 "요청 기반 분기" 대응.
   흐름 본문은 수작업 영역
 - `README.generated.md` 출력 신설 — 생성 파일 목록, 어셈블리 전 외부 의존성 체크리스트
-  (Core.Network·MiddlewareData/Store·엔트리포인트), 미완(TODO) 위치, 실측 검증 커맨드.
+  (Vendor.Network·MiddlewareData/Store·엔트리포인트), 미완(TODO) 위치, 실측 검증 커맨드.
   완성도 리포트 "엔트리포인트/의존성 문서화" 항목 대응
 - MQTTClient 설정 주입 생성자 오버로드 추가 — `MQTTClient(clientId, defaultSubscribeTopic)`.
   완성도 리포트 "하드코딩 설정값" 항목: Network.Json 로더 연동 경로 마련

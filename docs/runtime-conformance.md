@@ -147,7 +147,7 @@ WebSocket/MQTT/AMQP/OPC-UA/Modbus도 같은 인터페이스로 추가할 수 있
 transport를 만듭니다.
 
 ```csharp
-var spec = SpecService.Load("examples/tusk.middleware-spec.json");
+var spec = SpecService.Load("examples/tutorial.middleware-spec.json");
 
 var transport = RestTransportFactory.Create(spec, new RestTransportOptions
 {
@@ -157,7 +157,7 @@ var transport = RestTransportFactory.Create(spec, new RestTransportOptions
         ["amrPort"] = "7777",
     },
     UserName = "operator",
-    Password = Environment.GetEnvironmentVariable("TUSK_PASSWORD")!,
+    Password = Environment.GetEnvironmentVariable("ACS_PASSWORD")!,
 });
 
 await using var runtime = new RuntimeBuilder(spec)
@@ -180,8 +180,8 @@ await using var runtime = new RuntimeBuilder(spec)
 - 팩토리가 만든 transport는 `MiddlewareRuntime.DisposeAsync`에서 함께 정리됩니다.
   외부에서 주입한 `HttpClient`는 기본적으로 dispose하지 않으며, 필요하면 `DisposeClient=true`를 사용합니다.
 
-Tusk 스펙 기준 `{amrIP}:{amrPort}` 해석 → `/login` 세션 획득 → `CreateTask` 호출까지
-`RestTransportFactoryTests.Create_TuskSpec_WiresLoginSession_EndToEnd`에서 검증합니다.
+SampleBot 스펙 기준 `{amrIP}:{amrPort}` 해석 → `/login` 세션 획득 → `CreateTask` 호출까지
+`RestTransportFactoryTests.Create_SampleBotSpec_WiresLoginSession_EndToEnd`에서 검증합니다.
 
 ## HTTP callback 호스트
 

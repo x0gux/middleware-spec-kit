@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using Core.Network;
+using Vendor.Network;
 
 using System.Threading.Tasks;
 
@@ -21,7 +21,7 @@ namespace {{ spec.meta.rootNamespace }}
     internal class OPCUAClient
     {
         #region 변수
-        private readonly Core.Network.OPCUA.OPCUAClient lineOPCUAClient = new();   //라인 분리 시 필드 선언 추가 (수정) 
+        private readonly Vendor.Network.OPCUA.OPCUAClient lineOPCUAClient = new();   //라인 분리 시 필드 선언 추가 (수정) 
 
         #region Tag 변수
         private const string LinePLCAddress = "PLC#[PLC]";   //라인 분리 시 추가 (수정)

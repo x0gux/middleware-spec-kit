@@ -212,19 +212,19 @@
                             <StackPanel Orientation="Horizontal" Margin="0,5">
                                 <TextBlock Text="벤더명" Style="{StaticResource FieldLabel}"/>
                                 <ComboBox x:Name="MetaVendor" Width="320" IsEditable="True"
-                                          ToolTip="알려진 벤더(Tusk/KUKA/Omron/Dambach)를 선택하면 검증된 기본값이 빈 칸에 자동 채워집니다. 직접 입력도 가능."
+                                          ToolTip="알려진 벤더(SampleBot)를 선택하면 검증된 기본값이 빈 칸에 자동 채워집니다. 직접 입력도 가능."
                                           SelectionChanged="OnVendorPresetSelected"/>
                                 <TextBlock Text="선택 시 벤더 프리셋 기본값 채움 ↓" Style="{StaticResource HintText}" Margin="10,0,0,0"/>
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,5">
                                 <TextBlock Text="시스템명" Style="{StaticResource FieldLabel}"/>
                                 <TextBox x:Name="MetaSystem" Width="320"/>
-                                <TextBlock Text="예: Tusk ACS (Lothar)" Style="{StaticResource HintText}" Margin="10,0,0,0"/>
+                                <TextBlock Text="예: SampleBot ACS" Style="{StaticResource HintText}" Margin="10,0,0,0"/>
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,5">
                                 <TextBlock Text="근거 문서" Style="{StaticResource FieldLabel}"/>
                                 <TextBox x:Name="MetaSpecDoc" Width="320"/>
-                                <TextBlock Text="예: Lothar API v5.8 — 생성 주석에 기록됨" Style="{StaticResource HintText}" Margin="10,0,0,0"/>
+                                <TextBlock Text="예: SampleBot API v1.0 — 생성 주석에 기록됨" Style="{StaticResource HintText}" Margin="10,0,0,0"/>
                             </StackPanel>
 
                             <TextBlock Text="검증 상태 (배포 게이트)" Style="{StaticResource SectionTitle}" Margin="0,18,0,8"/>
@@ -244,7 +244,7 @@
                             <StackPanel Orientation="Horizontal" Margin="0,5">
                                 <TextBlock Text="프로젝트명" Style="{StaticResource FieldLabel}"/>
                                 <TextBox x:Name="MetaProject" Width="320"/>
-                                <TextBlock Text="예: Tusk_Middleware — 솔루션명" Style="{StaticResource HintText}" Margin="10,0,0,0"/>
+                                <TextBlock Text="예: SampleBot_Middleware — 솔루션명" Style="{StaticResource HintText}" Margin="10,0,0,0"/>
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,5">
                                 <TextBlock Text="루트 네임스페이스" Style="{StaticResource FieldLabel}"/>

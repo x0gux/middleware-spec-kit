@@ -56,13 +56,8 @@ test('미지원 키워드(if/then) 탐지 — 조용한 누락 방지', () => {
 
 // ── 유효 예제 ───────────────────────────────────────────────
 
-test('tusk.middleware-spec.json 유효', () => {
-  const errors = validateFile(schema, join(repoRoot, 'examples/tusk.middleware-spec.json'));
-  assert.deepEqual(errors, []);
-});
-
-test('kuka.partial.middleware-spec.json 유효', () => {
-  const errors = validateFile(schema, join(repoRoot, 'examples/kuka.partial.middleware-spec.json'));
+test('tutorial.middleware-spec.json 유효', () => {
+  const errors = validateFile(schema, join(repoRoot, 'examples/tutorial.middleware-spec.json'));
   assert.deepEqual(errors, []);
 });
 

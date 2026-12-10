@@ -17,9 +17,9 @@ Middleware Spec Kit에 기여해 주셔서 감사합니다. 스키마·도구·�
 node --test tools/tests/*.test.mjs
 
 # 2) 기존 예제가 여전히 유효한지
-node tools/validate.mjs schema/middleware-spec.schema.json examples/tusk.middleware-spec.json examples/kuka.partial.middleware-spec.json
+node tools/validate.mjs schema/middleware-spec.schema.json examples/tutorial.middleware-spec.json
 
-# 3) C# 테스트 + 빌드 (SpecGen 39 + Runtime 36)
+# 3) C# 테스트 + 빌드 (SpecGen 42 + Runtime 41)
 cd generator
 dotnet test MiddlewareSpecKit.slnx
 dotnet build MiddlewareSpecKit.slnx
