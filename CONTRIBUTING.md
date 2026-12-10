@@ -19,10 +19,14 @@ node --test tools/tests/*.test.mjs
 # 2) 기존 예제가 여전히 유효한지
 node tools/validate.mjs schema/middleware-spec.schema.json examples/tusk.middleware-spec.json examples/kuka.partial.middleware-spec.json
 
-# 3) C# 테스트 + 빌드
+# 3) C# 테스트 + 빌드 (SpecGen 39 + Runtime 27)
 cd generator
-dotnet test SpecGen.Core.Tests/SpecGen.Core.Tests.csproj
+dotnet test MiddlewareSpecKit.slnx
 dotnet build MiddlewareSpecKit.slnx
+
+# 4) 런타임 적합성 13검사만
+dotnet test SpecGen.Runtime.Tests/SpecGen.Runtime.Tests.csproj \
+  --filter "FullyQualifiedName~RuntimeConformanceTests"
 ```
 
 ## 변경 유형별 규칙
@@ -53,6 +57,16 @@ dotnet build MiddlewareSpecKit.slnx
 - 스크리반 템플릿 파싱 오류는 생성 전에 차단됩니다. `CodeGeneratorTests`처럼
   실제 렌더 결과를 단언하는 테스트를 추가하세요.
 
+### 런타임 (`SpecGen.Runtime`)
+
+- endpoint/callback/stateMapping 조회는 반드시 `SpecContract`를 통해야 합니다.
+  경로·상태 문자열을 런타임 코드에 하드코딩하지 마세요.
+- 재시도·멱등·콜백 응답 규칙을 바꾸면 `SpecGen.Runtime.Conformance`의 검사 또는
+  `SpecGen.Runtime.Tests`에 회귀 테스트를 함께 추가하세요.
+- 새 프로토콜은 `IRuntimeTransport` 구현으로 추가하고, `SpecContract`/`MiddlewareRuntime`은
+  전송 구현을 알지 않게 유지하세요.
+- 콜백 핸들러 예외 시에도 반드시 `CallbackOutcome`을 반환해야 합니다 (`alwaysCloseResponse`).
+
 ## 커밋 메시지
 
 단계·영역이 드러나게 작성합니다 (기존 이력 참고):
@@ -66,6 +80,7 @@ dotnet build MiddlewareSpecKit.slnx
 ## PR 체크리스트
 
 - [ ] `node --test tools/tests/*.test.mjs` 통과
-- [ ] `dotnet test generator/SpecGen.Core.Tests` 통과 (양쪽 TFM)
+- [ ] `dotnet test generator/MiddlewareSpecKit.slnx` 통과 (net8.0 + net10.0)
+- [ ] 런타임 규칙을 바꿨다면 적합성 13검사 통과
 - [ ] 스키마를 바꿨다면 유효/실패 예제 쌍을 함께 갱신
 - [ ] README의 수치·경로·커맨드가 실제와 일치

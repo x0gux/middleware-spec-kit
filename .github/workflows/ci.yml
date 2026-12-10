@@ -65,6 +65,12 @@ jobs:
       - name: xUnit 테스트 (net8.0 + net10.0)
         run: dotnet test generator/MiddlewareSpecKit.slnx -c Release --no-build
 
+      - name: 런타임 적합성 테스트 — 튜토리얼 스펙 13검사 (net8.0 + net10.0)
+        run: >-
+          dotnet test generator/SpecGen.Runtime.Tests/SpecGen.Runtime.Tests.csproj
+          -c Release --no-build
+          --filter "FullyQualifiedName~RuntimeConformanceTests"
+
       - name: CLI 스모크 — Tusk 스펙 코드 생성
         run: |
           cd generator/SpecGen

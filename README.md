@@ -23,13 +23,17 @@ node --test tools/tests/*.test.mjs
 # 유효 예제 통과 + 실패 예제 6건이 반드시 거절되는지
 node tools/validate.mjs schema/middleware-spec.schema.json examples/tusk.middleware-spec.json examples/kuka.partial.middleware-spec.json
 
-# C# 테스트 36건 (xUnit — net8.0/net10.0)
-cd generator && dotnet test SpecGen.Core.Tests/SpecGen.Core.Tests.csproj
+# C# 테스트 66건 (SpecGen 39 + Runtime 27, xUnit — net8.0/net10.0)
+cd generator && dotnet test MiddlewareSpecKit.slnx
+
+# 런타임 적합성 13검사만 실행
+cd generator && dotnet test SpecGen.Runtime.Tests/SpecGen.Runtime.Tests.csproj \
+  --filter "FullyQualifiedName~RuntimeConformanceTests"
 ```
 
 푸시·PR마다 GitHub Actions가 전부 실행합니다 (`.github/workflows/ci.yml`):
 Node 20/22 매트릭스 테스트, 유효/실패 예제 게이트, 실측 프레임 대조,
-.NET 빌드 + xUnit + CLI 스모크(Tusk 스펙 → 15개 파일).
+.NET 빌드 + xUnit + 런타임 적합성 13검사 + CLI 스모크(Tusk 스펙 → 17개 파일).
 
 ---
 
@@ -46,7 +50,8 @@ middleware-spec-kit/
 │   ├── invalid/                      ← 실패 예제 6건 (CI에서 "반드시 거절" 단정)
 │   └── captures/                     ← 실측 캡처 샘플 (MachineStatus LEN 사례 + 튜토리얼 프레임)
 ├── docs/
-│   └── spec-writing-guide.md         ← 스펙 작성 가이드 (SampleBot 예제 따라 만들기)
+│   ├── spec-writing-guide.md         ← 스펙 작성 가이드 (SampleBot 예제 따라 만들기)
+│   └── runtime-conformance.md        ← 런타임 코어·적합성 테스트 사용 가이드
 ├── tools/
 │   ├── validate.mjs                  ← 의존성 없는 JSON 검증기 (Node 내장만 사용)
 │   ├── frame-check.mjs               ← 실측 캡처 프레임 vs 스펙 대조 검증기
@@ -56,6 +61,9 @@ middleware-spec-kit/
 │   ├── MiddlewareSpecKit.slnx
 │   ├── SpecGen.Core/                 ← 공유 라이브러리 (스펙 POCO·검증·Scriban 생성, net8.0/net10.0)
 │   ├── SpecGen.Core.Tests/           ← xUnit 테스트 (검증 규칙 표 + 템플릿 렌더)
+│   ├── SpecGen.Runtime/              ← 스펙 기반 런타임 코어 (재시도·멱등·콜백·관측성)
+│   ├── SpecGen.Runtime.Conformance/  ← 13개 적합성 검사 + InMemoryTransport
+│   ├── SpecGen.Runtime.Tests/        ← xUnit 테스트 (런타임·전송·적합성)
 │   ├── SpecGen/                      ← CLI 생성기
 │   └── SpecEditor/                   ← WPF 스펙 편집기 (Windows)
 └── README.md
@@ -129,7 +137,50 @@ node tools/validate.mjs schema/middleware-spec.schema.json examples/tusk.middlew
 3. ✅ **3단계 — 스펙 편집기 폼** (완료: `generator/SpecEditor` — WPF)
 4. ✅ **4단계 — 확장 템플릿 (채널 계열)** (완료: MQTT/AMQP/OPC-UA/Modbus 12종)
 5. ✅ **5단계 — 실측 검증 도구** (완료: `tools/frame-check.mjs`)
-6. **6단계(후보)** — Enterprise(Client/Server) 계열 템플릿, Desktop UI 템플릿, Orchestrator 부분 생성
+6. ✅ **6단계 — 런타임 코어 + 적합성 테스트** (완료: `SpecGen.Runtime` + `SpecGen.Runtime.Conformance`)
+7. **7단계(후보)** — Enterprise(Client/Server) 계열 템플릿, Desktop UI 템플릿, Orchestrator 부분 생성
+
+---
+
+## 6단계 결과: 런타임 코어 + 적합성 테스트
+
+> 스펙을 문서/코드 생성 입력으로만 쓰면 실행 시 재시도·멱등·콜백 응답 규칙이 다시 흩어집니다.
+> `SpecGen.Runtime`은 스펙을 **실행 계약**으로 사용해 이 규칙을 한 곳에 고정합니다.
+
+```
+SpecGen.Runtime
+├── SpecContract          endpoint/callback/stateMapping 조회 (문자열 하드코딩 금지)
+├── MiddlewareRuntime     outbound 호출 + inbound 콜백 + 생명주기
+├── RetryPolicy           지수 백오프, transient/permanent/timeout 분류
+├── IdempotencyStore      동일 키 1회 처리 + in-flight 충돌 차단
+├── RuntimeMetrics        성공/실패/재시도/타임아웃/중복 계측
+└── IRuntimeTransport     REST/WebSocket/MQTT/AMQP/OPC-UA/Modbus 어댑터 경계
+```
+
+- `HttpRestTransport` — 첫 실제 어댑터 (JSON REST, 요청별 타임아웃, 실패 분류)
+- `SpecGen.Runtime.Conformance` — `InMemoryTransport` + **13개 적합성 검사**
+- `SpecGen.Runtime.Tests` — xUnit **27건** (재시도 정책·멱등 저장소·콜백·HTTP 전송·적합성)
+
+```csharp
+await using var runtime = new RuntimeBuilder(spec)
+    .UseTransport(new HttpRestTransport("http://10.10.0.10:8080"))
+    .UseOptions(new RuntimeOptions
+    {
+        RetryPolicy = new RetryPolicy { MaxAttempts = 3, BaseDelay = TimeSpan.FromMilliseconds(200) },
+        // 운영 배포 시 true — 실기 검증 전 배포 금지 게이트
+        RequireSpecVerified = false,
+    })
+    .UseCallbackHandler((ctx, ct) => Task.FromResult(new CallbackResponse(200, new { code = 200 })))
+    .Build();
+
+await runtime.StartAsync();
+var response = await runtime.InvokeAsync("CreateTask", new { task_id = "T-001" },
+    new RuntimeCallOptions { IdempotencyKey = "task-T-001" });
+```
+
+적합성 검사는 특정 전송 구현에 묶이지 않습니다. `ConformanceHarness` 팩토리만 제공하면
+새 런타임/어댑터 구현도 동일한 13개 규칙으로 검증할 수 있습니다.
+자세한 사용법은 [런타임·적합성 가이드](docs/runtime-conformance.md)를 참고하세요.
 
 ---
 

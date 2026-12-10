@@ -7,9 +7,18 @@
 
 ### 추가
 
+- **`SpecGen.Runtime` 런타임 코어** — 스펙을 실행 계약으로 사용하는 공통 계층:
+  `SpecContract`(endpoint/callback/stateMapping 조회), `MiddlewareRuntime`(outbound/inbound/생명주기),
+  `RetryPolicy`(지수 백오프·실패 분류), `InMemoryIdempotencyStore`(동일 키 1회 처리·in-flight 차단),
+  `RuntimeMetrics`(성공/실패/재시도/타임아웃/중복), `IRuntimeTransport` 어댑터 경계
+- **`HttpRestTransport`** — 첫 실제 전송 어댑터 (JSON REST, 요청별 타임아웃, HTTP 오류 분류)
+- **`SpecGen.Runtime.Conformance`** — 전송 구현에 독립적인 재사용 적합성 키트.
+  `InMemoryTransport` + 13개 검사(라우팅·성공/재시도/영구실패/타임아웃·멱등·콜백 중복·상태 매핑·생명주기)
+- **`SpecGen.Runtime.Tests`** — xUnit 27건 (재시도 정책, 멱등 저장소, 콜백 핸들러, HTTP 전송, 적합성 키트)
 - Node 도구 테스트 35건 (`node:test` — 검증기·프레임 디코드·CHK·CLI 종료코드 게이트)
-- C# 테스트 36건 (xUnit — SpecService 규칙 표, 템플릿 렌더, 라운드트립)
-- GitHub Actions CI (Node 20/22 매트릭스 + .NET 빌드/테스트 + CLI 스모크)
+- C# 테스트 66건 (SpecGen 39 + Runtime 27, xUnit — SpecService 규칙 표, 템플릿 렌더, 라운드트립)
+- GitHub Actions CI (Node 20/22 매트릭스 + .NET 빌드/테스트 + 런타임 적합성 13검사 + CLI 스모크)
+- `docs/runtime-conformance.md` — 런타임 코어·어댑터·적합성 키트 사용 가이드
 - 실패 예제 6건 (`examples/invalid/`) — 식별자·enum·필수·타입·additionalProperties·포트 형식 위반
 - `validate.mjs` — 미지원 키워드 경고(조용한 검증 누락 방지) + anyOf/oneOf/allOf/minLength/maxLength/const 등 지원 확장
 - `frame-check.mjs` — crc16(CCITT-FALSE) CHK 검증 지원

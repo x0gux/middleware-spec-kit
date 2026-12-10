@@ -2,5 +2,8 @@
   <Project Path="SpecEditor/SpecEditor.csproj" />
   <Project Path="SpecGen.Core/SpecGen.Core.csproj" />
   <Project Path="SpecGen.Core.Tests/SpecGen.Core.Tests.csproj" />
+  <Project Path="SpecGen.Runtime/SpecGen.Runtime.csproj" />
+  <Project Path="SpecGen.Runtime.Conformance/SpecGen.Runtime.Conformance.csproj" />
+  <Project Path="SpecGen.Runtime.Tests/SpecGen.Runtime.Tests.csproj" />
   <Project Path="SpecGen/SpecGen.csproj" />
 </Solution>
