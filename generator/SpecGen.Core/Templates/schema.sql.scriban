@@ -3,4 +3,16 @@
 CREATE TABLE IF NOT EXISTS {{ t.name }} (
 {{ for c in t.columns }}    {{ c.name }} {{ c.type }}{{ if c.primaryKey }} PRIMARY KEY{{ end }}{{ if c.autoIncrement }} AUTOINCREMENT{{ end }}{{ if !for.last }},{{ end }}
 {{ end }});
-{{ end }}{{ end }}
+{{ end }}{{ end }}{{ if spec.persistence && spec.persistence.provider == "sqlite" }}
+-- SpecGen.Runtime SqliteIdempotencyStore가 사용하는 멱등 응답 테이블.
+-- 런타임이 자동 생성하지만, DB를 미리 초기화하는 배포 스크립트를 위해 함께 기록한다.
+CREATE TABLE IF NOT EXISTS specgen_idempotency (
+    key TEXT PRIMARY KEY,
+    status TEXT NOT NULL,
+    value TEXT NULL,
+    updated_at INTEGER NOT NULL,
+    lease_until INTEGER NULL
+);
+CREATE INDEX IF NOT EXISTS ix_specgen_idempotency_updated_at
+    ON specgen_idempotency (updated_at);
+{{ end }}

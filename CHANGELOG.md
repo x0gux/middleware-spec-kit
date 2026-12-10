@@ -7,6 +7,19 @@
 
 ### 추가
 
+- **HTTP callback 호스트 (`HttpCallbackHost`)** — 스펙 callback `method/path`를 Kestrel에 자동 매핑.
+  `Idempotency-Key` 중복 요청은 `X-Idempotent-Replay: true`로 재응답하고, 핸들러 예외·본문 크기 초과·
+  파싱 실패에서도 HTTP 응답을 닫는다(스펙 `alwaysCloseResponse` 패턴 구현)
+- **SQLite 멱등 저장소 (`SqliteIdempotencyStore<T>`)** — outbound `RuntimeResponse`/callback
+  `CallbackOutcome`을 파일에 보존. in-flight lease(기본 2분)로 비정상 종료 후 인수 가능,
+  retention(기본 1일)으로 완료 행 정리. `IIdempotencyStore<T>` 계약 유지
+- **생성 미들웨어 런타임 연결 3종** — `channels.restClient.enabled=true`인 스펙에
+  `Middleware/Hosting/RuntimeHost.cs`(조립/시작/종료), `GeneratedApiClient.cs`(endpoint별 런타임 호출),
+  `ProcessLogicCallbackHandler.cs`(callback → `ProcessLogic.OnXxxAsync`)를 생성.
+  `persistence.provider=sqlite`면 `schema.sql`에 `specgen_idempotency` 테이블도 함께 생성
+- **생성물 E2E 게이트 (`tools/generated-host-smoke.sh`)** — 최소 스펙을 생성 → 임시 .csproj로
+  컴파일 → 생성된 `RuntimeHost`를 실제 실행해 HTTP callback 수신 + SQLite 멱등 중복 억제 확인.
+  CI에 포함
 - **`SpecGen.Runtime` 런타임 코어** — 스펙을 실행 계약으로 사용하는 공통 계층:
   `SpecContract`(endpoint/callback/stateMapping 조회), `MiddlewareRuntime`(outbound/inbound/생명주기),
   `RetryPolicy`(지수 백오프·실패 분류), `InMemoryIdempotencyStore`(동일 키 1회 처리·in-flight 차단),
@@ -18,10 +31,11 @@
 - **Tusk end-to-end 테스트** — `{amrIP}:{amrPort}` 해석 → `/login` 세션 획득 → `CreateTask` 호출까지 검증
 - **`SpecGen.Runtime.Conformance`** — 전송 구현에 독립적인 재사용 적합성 키트.
   `InMemoryTransport` + 13개 검사(라우팅·성공/재시도/영구실패/타임아웃·멱등·콜백 중복·상태 매핑·생명주기)
-- **`SpecGen.Runtime.Tests`** — xUnit 36건 (재시도 정책, 멱등 저장소, 콜백 핸들러, HTTP 전송, 인증, Tusk end-to-end, 적합성 키트)
+- **`SpecGen.Runtime.Tests`** — xUnit 41건 (재시도 정책, 메모리/SQLite 멱등 저장소, HTTP callback 호스트, 콜백 핸들러, HTTP 전송, 인증, Tusk end-to-end, 적합성 키트)
 - Node 도구 테스트 35건 (`node:test` — 검증기·프레임 디코드·CHK·CLI 종료코드 게이트)
-- C# 테스트 75건 (SpecGen 39 + Runtime 36, xUnit — SpecService 규칙 표, 템플릿 렌더, 라운드트립)
-- GitHub Actions CI (Node 20/22 매트릭스 + .NET 빌드/테스트 + 런타임 적합성 13검사 + CLI 스모크)
+- C# 테스트 83건 (SpecGen 42 + Runtime 41, xUnit — SpecService 규칙 표, 템플릿 렌더, 라운드트립)
+- GitHub Actions CI (Node 20/22 매트릭스 + .NET 빌드/테스트 + 런타임 적합성 13검사 +
+  CLI 스모크 + 생성 `RuntimeHost` 실행 E2E)
 - `docs/runtime-conformance.md` — 런타임 코어·어댑터·적합성 키트 사용 가이드
 - 실패 예제 6건 (`examples/invalid/`) — 식별자·enum·필수·타입·additionalProperties·포트 형식 위반
 - `validate.mjs` — 미지원 키워드 경고(조용한 검증 누락 방지) + anyOf/oneOf/allOf/minLength/maxLength/const 등 지원 확장
@@ -33,7 +47,8 @@
 - SpecEditor: 고정값 필드 드롭다운 편집 — 엔드포인트 그룹/메서드, 콜백 메서드, 모델 종류, 프로퍼티 타입/항목타입
 - 스펙 작성 가이드 (`docs/spec-writing-guide.md`) — 가상 벤더 SampleBot을 탭별로 따라 만드는 예시 문서
 - 튜토리얼 완전 예제 (`examples/tutorial.middleware-spec.json`) — 스키마의 모든 필드를 포함,
-  검증기 통과 + 코드 14개 파일 생성 + 실측 프레임 대조 PASS 확인, 캡처 샘플(`samplebot-tutorial.hex`) 동반
+  검증기 통과 + 코드 17개 파일 생성(런타임 연결 3종 포함) + 실측 프레임 대조 PASS 확인,
+  캡처 샘플(`samplebot-tutorial.hex`) 동반
 - `Application/ProcessLogic.cs` 스캐폴딩 생성 (기본 템플릿 6종 → 8종) —
   stateMapping을 엔터티별 `MapXxxState()` 스위치로 생성, 콜백은 `OnXxxAsync()` 진입점,
   요청모델 있는 엔드포인트는 `RunXxxAsync()` 발신 진입점으로 생성.
@@ -50,7 +65,13 @@
 
 ### 수정
 
-- **생성 코드 컴파일 오류 수정** — JSON에서 로드한 스펙의 bool 기본값이 `= True;`로
+- **생성 코드 컴파일 오류 수정 2건** — JSON에서 로드한 스펙의 bool 기본값이 `= True;`로
+  (C#은 소문자), string 기본값에 따옴표가 없는 채 출력되던 문제. 원인: SpecService.Load가
+  기본값을 JsonElement로 역직렬화하는데 CodeGenerator가 언래핑하지 않았음.
+  SpecService.Load 경로를 검증하는 회귀 테스트 추가 (완성도 리포트 치명 결함)
+- enum 프로퍼티 기본값이 `MissionType.MOVE.ToString()`처럼 속성명과 enum 타입명이 같은 경우
+  속성을 참조해 CS0236이 나던 문제를 `global::<namespace>.MissionType.MOVE.ToString()` 전역
+  한정자로 수정. JSON 로드 경로의 enum 기본값이 `JsonElement`일 때도 포트 참조로 정상 해석
   (C#은 소문자), string 기본값에 따옴표가 없는 채 출력되던 문제. 원인: SpecService.Load가
   기본값을 JsonElement로 역직렬화하는데 CodeGenerator가 언래핑하지 않았음.
   SpecService.Load 경로를 검증하는 회귀 테스트 추가 (완성도 리포트 치명 결함)

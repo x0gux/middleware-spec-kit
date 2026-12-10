@@ -50,6 +50,14 @@ public static class CodeGenerator
         ("MODBUSClient.scriban",   "Middleware/Communication/Infrastructure/Plc/MODBUSClient.cs"),
     ];
 
+    // REST client가 활성인 스펙만 생성 — SpecGen.Runtime을 실제로 참조하는 조립 계층.
+    private static readonly (string ResourceSuffix, string OutPath)[] RuntimeTemplates =
+    [
+        ("GeneratedApiClient.scriban",          "Middleware/Hosting/GeneratedApiClient.cs"),
+        ("ProcessLogicCallbackHandler.scriban", "Middleware/Hosting/ProcessLogicCallbackHandler.cs"),
+        ("RuntimeHost.scriban",                 "Middleware/Hosting/RuntimeHost.cs"),
+    ];
+
     public sealed class GenerationResult
     {
         public List<string> Warnings { get; } = [];
@@ -90,6 +98,17 @@ public static class CodeGenerator
         if (ch?.Amqp?.Enabled == true)   templates.AddRange(AmqpTemplates);
         if (ch?.Opcua?.Enabled == true)  templates.AddRange(OpcuaTemplates);
         if (ch?.Modbus?.Enabled == true) templates.AddRange(ModbusTemplates);
+        if (ch?.RestClient?.Enabled == true) templates.AddRange(RuntimeTemplates);
+
+        if (ch?.RestClient?.Enabled == true
+            && ch.RestListener?.Enabled == true
+            && PortTextOf(ch.RestListener.Port) is string listenerPort
+            && Regex.IsMatch(listenerPort, @"^\{.+\}$"))
+        {
+            result.Warnings.Add(
+                $"restListener.port '{listenerPort}'는 런타임 바인딩입니다 — " +
+                "RuntimeHostOptions.CallbackPort를 실제 포트로 설정하세요.");
+        }
 
         var asm = Assembly.GetExecutingAssembly();
         var ctx = new TemplateContext { MemberRenamer = CamelCase };
@@ -98,7 +117,7 @@ public static class CodeGenerator
         globals.Add("entryPoints", BuildEntryPoints(spec));
         globals.Add("outputFiles", templates.Select(t => t.OutPath).ToList());
         globals.Import("cstype", new Func<PropertyDef, string>(CsType));
-        globals.Import("csdefault", new Func<PropertyDef, string>(CsDefault));
+        globals.Import("csdefault", new Func<PropertyDef, string>(p => CsDefault(p, spec.Meta.RootNamespace ?? "Middleware")));
         ctx.PushGlobal(globals);
 
         foreach (var (suffix, outPath) in templates)
@@ -235,9 +254,20 @@ public static class CodeGenerator
         null or "" => 0,
         int i => i,
         long l => (int)l,
+        JsonElement { ValueKind: JsonValueKind.Number } je when je.TryGetInt32(out var j) => j,
+        JsonElement { ValueKind: JsonValueKind.String } je => PortOf(je.GetString()),
         string s when Regex.IsMatch(s, @"^\{.+\}$") => 0,      // {amrServerPort} → 런타임 바인딩
         string s => int.TryParse(s, out var p) ? p : 0,
         _ => 0,
+    };
+
+    private static string? PortTextOf(object? port) => port switch
+    {
+        null => null,
+        string s => s,
+        JsonElement { ValueKind: JsonValueKind.String } je => je.GetString(),
+        JsonElement { ValueKind: JsonValueKind.Number } je => je.ToString(),
+        _ => port.ToString(),
     };
 
     // ── 스펙 property → C# 타입 ──
@@ -275,7 +305,7 @@ public static class CodeGenerator
     };
 
     // ── 스펙 property → C# 초기화 식 ──
-    private static string CsDefault(PropertyDef p)
+    private static string CsDefault(PropertyDef p, string rootNamespace)
     {
         if (p.Default is not null)
         {
@@ -283,8 +313,11 @@ public static class CodeGenerator
             // 언래핑하지 않으면 ToString()이 "True"/대소문자·따옴표 없는 값이
             // 그대로 C# 코드에 출력되어 컴파일 오류가 발생함 (완성도 리포트 치명 결함)
             var value = UnwrapJsonElement(p.Default);
+            // 속성명과 enum 타입명이 같으면(예: MissionType 프로퍼티 + MissionType enum)
+            // 인스턴스 컨텍스트에서 속성이 먼저 바인딩되어 CS0236이 발생한다.
+            // 전역 한정자로 enum 타입을 고정한다.
             var literal = p.Type == "enum"
-                ? $"{p.EnumRef}.{value}.ToString()"
+                ? $"global::{rootNamespace}.{p.EnumRef}.{value}.ToString()"
                 : value switch
                 {
                     string s => $"\"{s.Replace("\\", "\\\\").Replace("\"", "\\\"")}\"",

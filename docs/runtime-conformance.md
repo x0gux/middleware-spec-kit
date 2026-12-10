@@ -15,8 +15,9 @@ middleware-spec.json
    ├── SpecContract      endpoint/callback/stateMapping 조회
    ├── MiddlewareRuntime outbound 호출 + inbound 콜백
    ├── RetryPolicy       지수 백오프, 실패 분류
-   ├── IdempotencyStore  동일 키 1회 처리
+   ├── IdempotencyStore  동일 키 1회 처리 (메모리/SQLite)
    ├── RuntimeMetrics    성공/실패/재시도/중복 계측
+   ├── HttpCallbackHost  Kestrel HTTP callback 수신
    ├── RestTransportFactory baseUrl 변수 + auth kind 조립
    ├── LoginSessionAuthenticator 세션 쿠키/토큰 + 401 재로그인
    └── IRuntimeTransport REST/WebSocket/MQTT/… 어댑터 경계
@@ -182,12 +183,92 @@ await using var runtime = new RuntimeBuilder(spec)
 Tusk 스펙 기준 `{amrIP}:{amrPort}` 해석 → `/login` 세션 획득 → `CreateTask` 호출까지
 `RestTransportFactoryTests.Create_TuskSpec_WiresLoginSession_EndToEnd`에서 검증합니다.
 
+## HTTP callback 호스트
+
+`HttpCallbackHost`는 스펙 callback 경로를 Kestrel에 매핑하고, 수신 본문을
+`MiddlewareRuntime.HandleCallbackAsync`로 전달합니다.
+
+```csharp
+await using var runtime = new RuntimeBuilder(spec)
+    .UseTransport(transport)
+    .UseCallbackHandler((context, _) => Task.FromResult(
+        new CallbackResponse(200, new { code = 200, msg = "success" })))
+    .Build();
+
+await runtime.StartAsync();
+await using var host = new HttpCallbackHost(runtime, new HttpCallbackOptions
+{
+    Host = "127.0.0.1",   // 0.0.0.0으로 열면 외부 인터페이스 수신
+    Port = 0,             // 0이면 OS가 빈 포트를 배정
+});
+await host.StartAsync();
+
+Console.WriteLine(host.BaseUrl); // 실제 바인딩 주소
+```
+
+- callback `method`/`path`는 `SpecContract`에서 읽어 자동 매핑합니다.
+- `Idempotency-Key` 헤더(기본값, `HttpCallbackOptions.IdempotencyHeader`로 변경 가능)가 같은
+  재요청은 런타임 멱등 저장소가 중복 억제하고, HTTP 응답에 `X-Idempotent-Replay: true`를 추가합니다.
+- `X-Correlation-Id`는 `CallbackCallOptions.CorrelationId`로 전달됩니다.
+- 핸들러 예외/본문 초과/JSON 파싱 실패도 HTTP 응답을 닫는 것을 목표로 하며,
+  처리되지 않은 예외는 500 JSON으로 반환합니다.
+- `MaxBodyBytes`(기본 1MB)를 초과한 요청은 실패 처리합니다.
+
+## SQLite 멱등 저장소
+
+`SqliteIdempotencyStore<T>`는 outbound `RuntimeResponse`와 callback `CallbackOutcome`을
+SQLite 파일에 보존합니다.
+
+```csharp
+using var store = new SqliteIdempotencyStore<RuntimeResponse>("Database/middleware.db");
+
+await using var runtime = new RuntimeBuilder(spec)
+    .UseTransport(transport)
+    .UseOutboundStore(store)
+    .UseCallbackStore(new SqliteIdempotencyStore<CallbackOutcome>("Database/middleware.db"))
+    .Build();
+```
+
+- 동일 멱등 키의 성공 응답은 프로세스 재시작 후에도 재사용됩니다.
+- in-flight 행은 lease(기본 2분)를 가지며, 프로세스 비정상 종료 후 lease가 만료되면 다른 실행이 인수합니다.
+- 완료 응답은 retention(기본 1일) 후 정리됩니다.
+- 테이블/인덱스는 첫 사용 시 자동 생성되며, 배포 초기화를 위해 `schema.sql`에도 동일 DDL이
+  기록됩니다(`specgen_idempotency`).
+- `IIdempotencyStore<T>` 계약만 지키면 Redis/PostgreSQL 등으로 교체할 수 있습니다.
+
+## 생성 코드와의 연결
+
+`channels.restClient.enabled=true`인 스펙을 생성하면 `Middleware/Hosting/RuntimeHost.cs`가
+위 구성을 한 번에 조립합니다. `Program.cs`/Orchestrator는 다음만 호출하면 됩니다:
+
+```csharp
+await using var host = RuntimeHost.Create(
+    "middleware-spec.json",
+    new RuntimeHostOptions
+    {
+        Transport = new RestTransportOptions
+        {
+            Variables = new Dictionary<string, string> { ["amrIP"] = "10.10.0.10", ["amrPort"] = "7777" },
+            UserName = Environment.GetEnvironmentVariable("AMR_USER"),
+            Password = Environment.GetEnvironmentVariable("AMR_PASSWORD"),
+        },
+        CallbackHost = "0.0.0.0",
+        CallbackPort = 49001,
+        SqliteDatabasePath = "Database/middleware.db",
+    });
+
+await host.StartAsync();
+```
+
+`host.Api`는 스펙 endpoint별 호출 메서드를, `host.CallbackBaseUrl`은 callback 호스트 실제
+주소를 제공합니다. 생성물 전체가 컴파일되고 callback 수신/중복 억제까지 동작하는지는
+`tools/generated-host-smoke.sh`가 CI에서 확인합니다.
+
 ## 아직 하지 않은 것
 
 - OAuth2/refresh token, mTLS 클라이언트 인증서, 벤더별 서명
 - WebSocket/MQTT/AMQP/OPC-UA/Modbus 실제 전송 구현
-- Redis/DB 기반 멱등 저장소
-- HTTP 콜백 리스너(ASP.NET Core/Kestrel) 호스팅
+- Redis/PostgreSQL 기반 멱등 저장소
 - OpenTelemetry/Prometheus exporter
 
 이 항목들은 런타임 계약을 바꾸지 않고 어댑터/호스팅 계층으로 확장할 수 있습니다.

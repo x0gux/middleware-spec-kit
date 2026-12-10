@@ -12,6 +12,24 @@ public class CodeGeneratorTests : IDisposable
         if (Directory.Exists(_outDir)) Directory.Delete(_outDir, recursive: true);
     }
 
+    private static MiddlewareSpec RestSpec()
+    {
+        var spec = Spec(mqttEnabled: false);
+        spec.Channels!.RestClient = new RestClientConfig
+        {
+            Enabled = true,
+            BaseUrl = "http://{amrIP}:{amrPort}",
+            Auth = new AuthConfig { Kind = "none" },
+            CommFailureThreshold = 3,
+        };
+        spec.Channels.RestListener = new RestListenerConfig
+        {
+            Enabled = true,
+            Port = 49001,
+        };
+        return spec;
+    }
+
     private static MiddlewareSpec Spec(bool mqttEnabled = true, bool amqpEnabled = false) => new()
     {
         Meta = new MetaInfo
@@ -94,6 +112,62 @@ public class CodeGeneratorTests : IDisposable
         Assert.Contains("Acme.TestMW", endpoints);      // 루트 네임스페이스 주입
         Assert.Contains("CreateTask", endpoints);        // 상수명
         Assert.Contains("/rpc/task/create", endpoints);  // 경로
+    }
+
+    [Fact]
+    public void RestClient_Generates_RuntimeHost_ApiClient_AndCallbackDispatcher()
+    {
+        var result = CodeGenerator.Generate(RestSpec(), _outDir);
+
+        Assert.Equal(11, result.FilesWritten); // 기본 8 + RuntimeHost/API/콜백 3
+        Assert.Contains(result.WrittenFiles, f => f == "Middleware/Hosting/RuntimeHost.cs");
+        Assert.Contains(result.WrittenFiles, f => f == "Middleware/Hosting/GeneratedApiClient.cs");
+        Assert.Contains(result.WrittenFiles, f => f == "Middleware/Hosting/ProcessLogicCallbackHandler.cs");
+
+        var host = File.ReadAllText(Path.Combine(_outDir, "Middleware/Hosting/RuntimeHost.cs"));
+        Assert.Contains("using SpecGen.Runtime;", host);
+        Assert.Contains("RestTransportFactory.Create", host);
+        Assert.Contains("new ProcessLogicCallbackHandler", host);
+        Assert.Contains("UseOutboundStore", host);
+        Assert.Contains("UseCallbackStore", host);
+        Assert.Contains("new SqliteIdempotencyStore<RuntimeResponse>", host);
+        Assert.Contains("new SqliteIdempotencyStore<CallbackOutcome>", host);
+        Assert.Contains("\"Database/middleware.db\"", host);
+        Assert.Contains("public bool EnableCallbackHost { get; init; } = true;", host);
+        Assert.Contains("public int CallbackPort { get; init; } = 49001;", host);
+        Assert.Contains("public GeneratedApiClient Api", host);
+
+        var api = File.ReadAllText(Path.Combine(_outDir, "Middleware/Hosting/GeneratedApiClient.cs"));
+        Assert.Contains("CreateTaskAsync(TaskInfo request", api);
+        Assert.Contains("Endpoints.CreateTask", api);
+        Assert.Contains("_runtime.InvokeAsync", api);
+
+        var dispatcher = File.ReadAllText(Path.Combine(_outDir, "Middleware/Hosting/ProcessLogicCallbackHandler.cs"));
+        Assert.Contains("\"FeedbackTask\" => HandleFeedbackTaskAsync", dispatcher);
+        Assert.Contains("_logic.OnFeedbackTaskAsync(request)", dispatcher);
+        Assert.Contains("TaskInfo", dispatcher);
+    }
+
+    [Fact]
+    public void RestClientDisabled_DoesNotGenerateRuntimeHost()
+    {
+        var result = CodeGenerator.Generate(Spec(mqttEnabled: false), _outDir);
+
+        Assert.DoesNotContain(result.WrittenFiles, f => f == "Middleware/Hosting/RuntimeHost.cs");
+        Assert.DoesNotContain(result.WrittenFiles, f => f == "Middleware/Hosting/GeneratedApiClient.cs");
+        Assert.DoesNotContain(result.WrittenFiles, f => f == "Middleware/Hosting/ProcessLogicCallbackHandler.cs");
+    }
+
+    [Fact]
+    public void RestClientListenerPlaceholder_AddsCallbackPortWarning()
+    {
+        var spec = RestSpec();
+        spec.Channels!.RestListener!.Port = "{amrServerPort}";
+
+        var result = CodeGenerator.Generate(spec, _outDir);
+
+        Assert.Contains(result.Warnings, w => w.Contains("restListener.port"));
+        Assert.Contains(result.Warnings, w => w.Contains("RuntimeHostOptions.CallbackPort"));
     }
 
     [Fact]
@@ -182,7 +256,7 @@ public class CodeGeneratorTests : IDisposable
         var response = File.ReadAllText(Path.Combine(_outDir, "Middleware/Shared/Contracts/ApiResponseModels.cs"));
         Assert.Contains("priority", response);
         Assert.Contains(" = 50;", response);                    // 기본값 주입
-        Assert.Contains("Strategy.FAST.ToString()", response); // enum 기본값 패턴
+        Assert.Contains("global::Acme.TestMW.Strategy.FAST.ToString()", response); // enum 기본값 — 속성명과 타입명 충돌 방지
         Assert.Contains("JsonProperty(\"task_id\")", response); // JSON키 원문 보존
     }
 
@@ -194,6 +268,8 @@ public class CodeGeneratorTests : IDisposable
         var schema = File.ReadAllText(Path.Combine(_outDir, "Database/schema.sql"));
         Assert.Contains("tasks", schema);
         Assert.Contains("task_id", schema);
+        Assert.Contains("specgen_idempotency", schema);
+        Assert.Contains("lease_until", schema);
     }
 
     [Fact]

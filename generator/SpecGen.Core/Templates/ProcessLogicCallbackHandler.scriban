@@ -1,0 +1,67 @@
+using System;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using SpecGen.Runtime;
+
+namespace {{ spec.meta.rootNamespace }}
+{
+    /// <summary>
+    /// 스펙 callback을 생성된 ProcessLogic 시나리오로 라우팅한다.
+    /// HTTP 수신/응답 보장/멱등 중복 억제는 SpecGen.Runtime이 담당한다.
+    /// </summary>
+    public sealed class ProcessLogicCallbackHandler : ICallbackHandler
+    {
+        private readonly ProcessLogic _logic;
+
+        public ProcessLogicCallbackHandler(ProcessLogic logic)
+        {
+            _logic = logic ?? throw new ArgumentNullException(nameof(logic));
+        }
+
+        public Task<CallbackResponse> HandleAsync(CallbackContext context, CancellationToken ct = default)
+        {
+            if (context is null) throw new ArgumentNullException(nameof(context));
+
+            return context.CallbackId switch
+            {
+{{ for cb in spec.callbacks }}                "{{ cb.id }}" => Handle{{ cb.id }}Async(context, ct),
+{{ end }}                _ => Task.FromResult(new CallbackResponse(404, new
+                {
+                    code = 404,
+                    error = $"Unknown callback: {context.CallbackId}",
+                })),
+            };
+        }
+{{ for cb in spec.callbacks }}
+        private async Task<CallbackResponse> Handle{{ cb.id }}Async(CallbackContext context, CancellationToken ct)
+        {
+            var request = Deserialize<{{ if cb.requestModel }}{{ cb.requestModel }}{{ else }}object{{ end }}>(context.Body);
+            var result = await _logic.On{{ cb.id }}Async(request).ConfigureAwait(false);
+            return new CallbackResponse(200, DeserializeBody(result));
+        }
+{{ end }}
+        private static T Deserialize<T>(JsonElement? body)
+        {
+            if (body is null) return Activator.CreateInstance<T>()!;
+
+            var request = Newtonsoft.Json.JsonConvert.DeserializeObject<T>(body.Value.GetRawText());
+            return request ?? Activator.CreateInstance<T>()!;
+        }
+
+        private static object? DeserializeBody(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json)) return null;
+
+            try
+            {
+                using var document = JsonDocument.Parse(json);
+                return document.RootElement.Clone();
+            }
+            catch (JsonException)
+            {
+                return json;
+            }
+        }
+    }
+}

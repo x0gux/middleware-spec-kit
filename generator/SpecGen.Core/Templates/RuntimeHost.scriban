@@ -1,0 +1,214 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using SpecGen.Core;
+using SpecGen.Runtime;
+
+namespace {{ spec.meta.rootNamespace }}
+{
+    /// <summary>
+    /// 생성된 미들웨어의 런타임 조립 지점.
+    /// Program.cs/Orchestrator는 이 클래스를 만들고 StartAsync만 호출한다.
+    /// 아웃바운드 호출은 Api, 인바운드 callback은 생성된 ProcessLogic으로 연결된다.
+    /// </summary>
+    public sealed class RuntimeHost : IAsyncDisposable
+    {
+        private readonly MiddlewareRuntime _runtime;
+        private readonly HttpCallbackHost? _callbackHost;
+        private readonly IDisposable? _outboundStore;
+        private readonly IDisposable? _callbackStore;
+        private bool _disposed;
+
+        private RuntimeHost(
+            MiddlewareRuntime runtime,
+            HttpCallbackHost? callbackHost,
+            IDisposable? outboundStore,
+            IDisposable? callbackStore)
+        {
+            _runtime = runtime;
+            _callbackHost = callbackHost;
+            _outboundStore = outboundStore;
+            _callbackStore = callbackStore;
+            Api = new GeneratedApiClient(runtime);
+        }
+
+        public MiddlewareRuntime Runtime => _runtime;
+
+        /// <summary>스펙 endpoints를 런타임 경유로 호출하는 생성 클라이언트.</summary>
+        public GeneratedApiClient Api { get; }
+
+        public RuntimeHealth Health => _runtime.Health;
+
+        public RuntimeMetricsSnapshot Metrics => _runtime.Metrics;
+
+        /// <summary>HTTP callback 호스트가 실제로 바인딩한 주소(포트 0 사용 시 확인용).</summary>
+        public string? CallbackBaseUrl => _callbackHost?.BaseUrl;
+
+        /// <summary>스펙 JSON 파일을 로드해 런타임 호스트를 만든다.</summary>
+        public static RuntimeHost Create(string specPath, RuntimeHostOptions? options = null)
+        {
+            if (string.IsNullOrWhiteSpace(specPath))
+                throw new ArgumentException("스펙 JSON 경로가 필요합니다.", nameof(specPath));
+
+            return Create(SpecService.Load(specPath), options);
+        }
+
+        /// <summary>
+        /// 스펙 + 실행 환경 옵션으로 런타임을 조립한다.
+        /// 자격 증명/베이스 URL 변수는 options.Transport로 주입하고 스펙에는 저장하지 않는다.
+        /// </summary>
+        public static RuntimeHost Create(MiddlewareSpec spec, RuntimeHostOptions? options = null)
+        {
+            if (spec is null) throw new ArgumentNullException(nameof(spec));
+            options ??= new RuntimeHostOptions();
+            if (options.Transport is null)
+                throw new ArgumentException("RestTransportOptions가 필요합니다.", nameof(options));
+
+            IDisposable? outboundStore = null;
+            IDisposable? callbackStore = null;
+            MiddlewareRuntime? runtime = null;
+
+            try
+            {
+                var transport = RestTransportFactory.Create(spec, options.Transport);
+                var builder = new RuntimeBuilder(spec)
+                    .UseTransport(transport)
+                    .UseOptions(options.Runtime)
+                    .UseCallbackHandler(new ProcessLogicCallbackHandler(options.Logic ?? new ProcessLogic()));
+
+                if (!string.IsNullOrWhiteSpace(options.SqliteDatabasePath))
+                {
+                    var outbound = new SqliteIdempotencyStore<RuntimeResponse>(options.SqliteDatabasePath);
+                    var callback = new SqliteIdempotencyStore<CallbackOutcome>(options.SqliteDatabasePath);
+                    outboundStore = outbound;
+                    callbackStore = callback;
+                    builder = builder
+                        .UseOutboundStore(outbound)
+                        .UseCallbackStore(callback);
+                }
+
+                runtime = builder.Build();
+
+                var callbackHost = options.EnableCallbackHost
+                    ? new HttpCallbackHost(runtime, new HttpCallbackOptions
+                    {
+                        Host = options.CallbackHost,
+                        Port = options.CallbackPort,
+                        Url = options.CallbackUrl,
+                    })
+                    : null;
+
+                return new RuntimeHost(runtime, callbackHost, outboundStore, callbackStore);
+            }
+            catch
+            {
+                if (runtime is not null)
+                {
+                    try { runtime.DisposeAsync().AsTask().GetAwaiter().GetResult(); }
+                    catch { /* 원래 예외를 보존한다. */ }
+                }
+
+                callbackStore?.Dispose();
+                outboundStore?.Dispose();
+                throw;
+            }
+        }
+
+        public async Task StartAsync(CancellationToken ct = default)
+        {
+            if (_disposed) throw new ObjectDisposedException(nameof(RuntimeHost));
+
+            await _runtime.StartAsync(ct).ConfigureAwait(false);
+            if (_callbackHost is null) return;
+
+            try
+            {
+                await _callbackHost.StartAsync(ct).ConfigureAwait(false);
+            }
+            catch
+            {
+                await _runtime.StopAsync(CancellationToken.None).ConfigureAwait(false);
+                throw;
+            }
+        }
+
+        public async Task StopAsync(CancellationToken ct = default)
+        {
+            if (_callbackHost is not null)
+            {
+                try
+                {
+                    await _callbackHost.StopAsync(ct).ConfigureAwait(false);
+                }
+                finally
+                {
+                    await _runtime.StopAsync(ct).ConfigureAwait(false);
+                }
+            }
+            else
+            {
+                await _runtime.StopAsync(ct).ConfigureAwait(false);
+            }
+        }
+
+        public Task<RuntimeResponse> InvokeAsync(
+            string endpointId,
+            object? body = null,
+            RuntimeCallOptions? options = null,
+            CancellationToken ct = default)
+            => _runtime.InvokeAsync(endpointId, body, options, ct);
+
+        public Task<CallbackOutcome> HandleCallbackAsync(
+            string callbackId,
+            object? body = null,
+            CallbackCallOptions? options = null,
+            CancellationToken ct = default)
+            => _runtime.HandleCallbackAsync(callbackId, body, options, ct);
+
+        public async ValueTask DisposeAsync()
+        {
+            if (_disposed) return;
+            _disposed = true;
+
+            try
+            {
+                if (_callbackHost is not null)
+                    await _callbackHost.DisposeAsync().ConfigureAwait(false);
+
+                await _runtime.DisposeAsync().ConfigureAwait(false);
+            }
+            finally
+            {
+                _callbackStore?.Dispose();
+                _outboundStore?.Dispose();
+            }
+        }
+    }
+
+    /// <summary>생성된 런타임 호스트의 실행 환경 옵션. 비밀값은 코드/스펙이 아니라 여기로 주입한다.</summary>
+    public sealed class RuntimeHostOptions
+    {
+        /// <summary>스펙의 restClient baseUrl/auth를 실제 환경 값으로 조립한다.</summary>
+        public RestTransportOptions Transport { get; init; } = new();
+
+        public RuntimeOptions Runtime { get; init; } = new();
+
+        /// <summary>HTTP callback 수신을 켠다. 기본값은 스펙의 channels.restListener.enabled.</summary>
+        public bool EnableCallbackHost { get; init; } = {{ if spec.channels && spec.channels.restListener && spec.channels.restListener.enabled }}true{{ else }}false{{ end }};
+
+        /// <summary>callback 바인딩 주소. 외부 인터페이스에 노출하려면 0.0.0.0으로 변경한다.</summary>
+        public string CallbackHost { get; init; } = "0.0.0.0";
+
+        /// <summary>callback 포트. 스펙 포트가 {placeholder}이면 0(OS 자동 배정)이다.</summary>
+        public int CallbackPort { get; init; } = {{ net.amrServerPort }};
+
+        /// <summary>전체 URL을 직접 지정할 때 사용한다. 지정하면 CallbackHost/CallbackPort를 무시한다.</summary>
+        public string? CallbackUrl { get; init; }
+
+        /// <summary>SQLite 멱등 저장소 경로. null이면 메모리 저장소를 사용한다.</summary>
+        public string? SqliteDatabasePath { get; init; } = {{ if spec.persistence && spec.persistence.provider == "sqlite" }}"Database/middleware.db"{{ else }}null{{ end }};
+
+        /// <summary>생성된 ProcessLogic 인스턴스. DI에서 대체 구현을 넣을 때 사용한다.</summary>
+        public ProcessLogic? Logic { get; init; }
+    }
+}

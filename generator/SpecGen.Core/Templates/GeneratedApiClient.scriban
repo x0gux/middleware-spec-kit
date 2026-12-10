@@ -1,0 +1,24 @@
+using System.Threading;
+using System.Threading.Tasks;
+using SpecGen.Runtime;
+
+namespace {{ spec.meta.rootNamespace }}
+{
+    /// <summary>
+    /// 스펙 endpoints를 SpecGen.Runtime 호출로 노출하는 생성 클라이언트.
+    /// 재시도·타임아웃·멱등 저장은 런타임이 담당하고, 이 클래스는 경로/요청 모델만 연결한다.
+    /// </summary>
+    public sealed class GeneratedApiClient
+    {
+        private readonly MiddlewareRuntime _runtime;
+
+        internal GeneratedApiClient(MiddlewareRuntime runtime)
+        {
+            _runtime = runtime ?? throw new System.ArgumentNullException(nameof(runtime));
+        }
+
+{{ for ep in spec.endpoints }}        /// <summary>{{ ep.method }} {{ ep.path }}{{ if ep.description }} — {{ ep.description }}{{ end }}</summary>
+        public Task<RuntimeResponse> {{ ep.id }}Async({{ if ep.requestModel }}{{ ep.requestModel }} request, {{ end }}RuntimeCallOptions? options = null, CancellationToken ct = default)
+            => _runtime.InvokeAsync(Endpoints.{{ ep.id }}, {{ if ep.requestModel }}request{{ else }}null{{ end }}, options, ct);
+{{ end }}    }
+}

@@ -76,4 +76,8 @@ jobs:
           cd generator/SpecGen
           dotnet run -c Release --no-build -- ../../examples/tusk.middleware-spec.json "$RUNNER_TEMP/specgen-out"
           test -f "$RUNNER_TEMP/specgen-out/Middleware/Shared/Contracts/Endpoints.cs"
-          echo "✓ 17개 파일 생성 확인 (기본 8 + 채널 9)"
+          test -f "$RUNNER_TEMP/specgen-out/Middleware/Hosting/RuntimeHost.cs"
+          echo "✓ 20개 파일 생성 확인 (기본 8 + 채널 9 + 런타임 3)"
+
+      - name: 생성 미들웨어 E2E — RuntimeHost callback + SQLite 멱등
+        run: bash tools/generated-host-smoke.sh

@@ -4,7 +4,7 @@
 미들웨어 스펙을 처음부터 끝까지 따라 만들어 보는 예시 문서입니다.
 
 - 완성본(모든 필드 포함): [`examples/tutorial.middleware-spec.json`](../examples/tutorial.middleware-spec.json)
-- 이 스펙은 **검증기 통과 + 코드 12개 파일 생성 + 실측 프레임 대조 PASS**까지 확인된 상태입니다.
+- 이 스펙은 **검증기 통과 + 코드 17개 파일 생성(런타임 연결 3종 포함) + 실측 프레임 대조 PASS**까지 확인된 상태입니다.
 
 ```
 가정한 상황: "SampleBot ACS" API 정의서 v1.0 수령
@@ -162,12 +162,12 @@ const-string 클래스로 생성됩니다 (사용 예: `MissionType.MOVE.ToStrin
 
 | 경로 | 예시 값 | 설명 |
 |---|---|---|
-| `restClient.enabled / baseUrl` | `true` / `http://{amrIP}:{amrPort}` | `{키}`는 Network.Json 런타임 바인딩 |
-| `restClient.auth.kind` | `loginSession` | loginSession / apiKey / none |
+| `restClient.enabled / baseUrl` | `true` / `http://{amrIP}:{amrPort}` | `{키}`는 Network.Json 런타임 바인딩. **enabled=true면 `RuntimeHost`/런타임 연결 3종도 생성** |
+| `restClient.auth.kind` | `loginSession` | loginSession / apiKey / none. 자격 증명은 스펙에 넣지 않고 `RuntimeHostOptions.Transport`로 주입 |
 | `restClient.auth.loginPath` | `/login` | 로그인 엔드포인트 |
 | `restClient.auth.reloginOnRecover` | `true` | ACS 재시작 후 세션 소실 → 재로그인 |
 | `restClient.commFailureThreshold` | `3` | 연속 실패 N회 → 끊김 판정 |
-| `restListener.enabled / port` | `true` / `"{amrServerPort}"` | 포트는 정수 또는 `{설정키}` 문자열 |
+| `restListener.enabled / port` | `true` / `"{amrServerPort}"` | 포트는 정수 또는 `{설정키}` 문자열. enabled=true면 `HttpCallbackHost`가 callback 경로를 수신 |
 | `restListener.alwaysCloseResponse` | `true` | 예외 시에도 resp.Close() — 상대 타임아웃 방지 |
 | `websocketClient.enabled / url / reconnectDelayMs` | `true` / `ws://{amrIP}:{amrPort}/ws` / `3000` | |
 | `tcpBinary.enabled / role / port` | `true` / `"server"` / `9100` | role: server(Listen) / client(Connect) |
@@ -232,7 +232,7 @@ StatusReport 필드 (fixed, totalLength 17): `state` @6 u8 · `unitId` @7 len4 a
 
 | 경로 | 예시 값 | 설명 |
 |---|---|---|
-| `provider` | `sqlite` | sqlite / sqlserver / postgresql |
+| `provider` | `sqlite` | sqlite / sqlserver / postgresql. **`sqlite`면 `specgen_idempotency` 멱등 테이블이 schema.sql에 추가되고 `SqliteIdempotencyStore`가 연결됨** |
 | `backup.method / scheduleCron` | `vacuumInto` / `"0 3 * * *"` | 매일 03시 백업 |
 | `tables[].columns[]` | `task_logs`: id(INTEGER, PK, AUTOINCREMENT), task_id/state(TEXT), created_at(DATETIME) | |
 
@@ -250,7 +250,7 @@ StatusReport 필드 (fixed, totalLength 17): `state` @6 u8 · `unitId` @7 len4 a
 ```
 ① 스펙 작성       ← 이 가이드 + 편집기 (탭별로 문서 내용을 옮겨 적기)
 ② [검증] F5      ← 오류(✗)를 모두 제거. 경고(⚠)는 확인 권장
-③ [⚙ 코드 생성]  ← 검증 통과 시에만 가능. SampleBot 예제는 14개 파일 생성
+③ [⚙ 코드 생성]  ← 검증 통과 시에만 가능. SampleBot 예제는 17개 파일 생성(런타임 연결 3종 포함)
 ④ 실측 대조      ← node tools/frame-check.mjs <스펙> <캡처.hex> — FAIL 없어야
 ⑤ 실기 검증 체크  ← 기본정보 탭 '실기 검증 완료' 체크 → 배포 허용
 ```
@@ -285,13 +285,18 @@ node tools/frame-check.mjs examples/tutorial.middleware-spec.json examples/captu
     ├── Application/Ports/IOT/IMQTTPort.cs           ← mqtt 활성 → 3종
     ├── Application/Ports/Plc/IOpcuaPort.cs          ← opcua 활성 → 3종
     ├── Communication/Adapters/.../MQTTAdapter.cs · OPCUAAdapter.cs
-    └── Communication/Infrastructure/.../MQTTClient.cs · OPCUAClient.cs
+    ├── Communication/Infrastructure/.../MQTTClient.cs · OPCUAClient.cs
+    └── Hosting/
+        ├── GeneratedApiClient.cs                    ← restClient 활성 → endpoint별 런타임 호출 메서드
+        ├── ProcessLogicCallbackHandler.cs           ← restClient 활성 → callback을 ProcessLogic으로 라우팅
+        └── RuntimeHost.cs                           ← restClient 활성 → SpecGen.Runtime 조립/시작/종료
 ```
 
 | 생성물 | 조건 |
 |---|---|
 | `README.generated.md` + `Shared/Contracts/` 4종 + `Application/ProcessLogic.cs` + `Network.Json` + `schema.sql` | **항상 생성 (기본 8종)** |
 | 채널 3종 (Port/Adapter/Client) | `channels.mqtt/amqp/opcua/modbus`의 `enabled: true`일 때만 |
+| 런타임 연결 3종 (`Hosting/`) | `channels.restClient.enabled: true`일 때만 |
 
 ProcessLogic.cs에는:
 - stateMapping이 엔터티별 `MapXxxState()` 스위치로 생성
@@ -302,8 +307,16 @@ ProcessLogic.cs에는:
   (예: `CreateTaskRequestBody.MissionType` → MOVE/ROTATE/DOCK case)
 - 흐름 본문은 TODO — 수작업 영역
 
-`README.generated.md`는 생성물 조립 절차·외부 의존성 체크리스트·미완(TODO) 위치·
-실측 검증 커맨드를 담고 있어, 생성 폴더만 전달받은 사람도 다음 단계를 알 수 있습니다.
+`restClient.enabled=true`이면 런타임 연결도 함께 생성됩니다:
+
+- `RuntimeHost.Create(...)`가 `RestTransportFactory` → `RuntimeBuilder` → `MiddlewareRuntime`을 조립
+- `host.Api.XxxAsync(request)`가 endpoint를 런타임 경유로 호출(재시도·타임아웃·멱등 공통 처리)
+- callback은 `ProcessLogicCallbackHandler` → `ProcessLogic.OnXxxAsync`로 라우팅
+- `restListener.enabled=true`면 `HttpCallbackHost`가 callback 경로를 HTTP로 수신
+- `persistence.provider=sqlite`면 SQLite 멱등 저장소가 outbound/callback 응답을 보존
+
+`README.generated.md`는 생성물 조립 절차·외부 의존성 체크리스트·런타임 호스트 사용법·
+미완(TODO) 위치·실측 검증 커맨드를 담고 있어, 생성 폴더만 전달받은 사람도 다음 단계를 알 수 있습니다.
 
 > 💡 **Middleware 아래에 Shared만 생겼다면?** 채널이 전부 비활성이라는 뜻입니다.
 > 편집기로 새로 만든 스펙은 `channels` 섹션이 없어 기본 7종만 생성됩니다.
@@ -314,15 +327,17 @@ ProcessLogic.cs에는:
 > 프로젝트 인프라는 스펙과 무관하며, SDK 스타일 프로젝트는 AssemblyInfo를 자동
 > 생성하므로 직접 넣으면 중복 속성 빌드 오류가 납니다. 템플릿 솔루션의 소유 영역입니다.
 >
-> ⚠️ 생성물은 빌드 가능한 완전한 솔루션이 아니라 **스펙에서 도출 가능한 코드 뼈대**입니다.
-> csproj/DI 등록/호스트 등은 Middleware_Library 템플릿(또는 수작업) 영역 —
+> ⚠️ 생성물은 빌드 가능한 완전한 솔루션은 아니지만, `restClient` 스펙은 런타임 조립 계층
+> (`RuntimeHost`/`GeneratedApiClient`/콜백 디스패처)까지 생성됩니다. 남은 영역은
+> csproj/템플릿 솔루션 조립과 `Program.cs`에서 `RuntimeHost.StartAsync()` 호출입니다.
 > README의 "스펙 섹션 ↔ 생성 대상 매핑" 표의 자동화율을 참고하세요.
 >
 > 📦 **생성 코드가 참조하는 외부 요소** (템플릿 솔루션/패키지에서 제공 — 폴더만 던지면 컴파일 안 됨):
 > 이 목록은 매 생성마다 출력폴더의 `README.generated.md`에도 자동 포함됩니다.
+> - `SpecGen.Runtime` — 런타임 연결 3종이 사용(ASP.NET Core HTTP 호스트 + SQLite 어댑터 포함)
 > - `Core.Network` 패키지 — 이벤트 인자 타입(ConnectEventArgs 등), MQTT/OPC-UA 전송 엔진
 > - `MiddlewareData` / `MiddlewareDataStore` — 연결 상태 플래그·데이터 저장소 (템플릿 프로젝트)
-> - 엔트리포인트/호스트 — DI 배선·HTTP/WebSocket 서버·Orchestrator (Program.cs 등, 템플릿 프로젝트)
+> - 엔트리포인트/호스트 — DI 배선·`RuntimeHost.StartAsync()` 호출 (Program.cs 등, 템플릿 프로젝트)
 > - `Properties/`(AssemblyInfo·launchSettings) — SDK 프로젝트가 자동 생성하므로 생성 대상에서 제외
 
 ## 10. 자주 나는 오류와 해결
