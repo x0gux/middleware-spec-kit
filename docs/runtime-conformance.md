@@ -17,6 +17,8 @@ middleware-spec.json
    ├── RetryPolicy       지수 백오프, 실패 분류
    ├── IdempotencyStore  동일 키 1회 처리
    ├── RuntimeMetrics    성공/실패/재시도/중복 계측
+   ├── RestTransportFactory baseUrl 변수 + auth kind 조립
+   ├── LoginSessionAuthenticator 세션 쿠키/토큰 + 401 재로그인
    └── IRuntimeTransport REST/WebSocket/MQTT/… 어댑터 경계
         │
         ▼
@@ -134,13 +136,55 @@ Console.WriteLine(report); // Runtime conformance v1.0: 13/13 passed
 - 요청별 타임아웃 취소
 - `HttpRequestException` → `Transient`, 타임아웃 → `Timeout`으로 분류
 
-인증(`loginSession`, `apiKey`), TLS 클라이언트 인증서, 벤더별 서명/헤더는
-`IRuntimeTransport`를 감싼 어댑터에서 처리합니다. WebSocket/MQTT/AMQP/OPC-UA/Modbus도
-같은 인터페이스로 추가할 수 있습니다.
+TLS 클라이언트 인증서, OAuth2/refresh token, 벤더별 서명/헤더는
+`IRuntimeTransport` 또는 `IRestAuthenticator`를 감싼 어댑터에서 처리합니다.
+WebSocket/MQTT/AMQP/OPC-UA/Modbus도 같은 인터페이스로 추가할 수 있습니다.
+
+## 인증 어댑터
+
+`RestTransportFactory`는 스펙의 `channels.restClient`와 실행 환경의 자격 증명을 조합해
+transport를 만듭니다.
+
+```csharp
+var spec = SpecService.Load("examples/tusk.middleware-spec.json");
+
+var transport = RestTransportFactory.Create(spec, new RestTransportOptions
+{
+    Variables = new Dictionary<string, string>
+    {
+        ["amrIP"] = "10.10.0.10",
+        ["amrPort"] = "7777",
+    },
+    UserName = "operator",
+    Password = Environment.GetEnvironmentVariable("TUSK_PASSWORD")!,
+});
+
+await using var runtime = new RuntimeBuilder(spec)
+    .UseTransport(transport)
+    .UseOptions(new RuntimeOptions { RequireSpecVerified = false })
+    .Build();
+```
+
+- `baseUrl`의 `{amrIP}`, `{amrPort}` 같은 변수는 `Variables`로 해석합니다.
+  남아 있는 변수가 있으면 `InvalidOperationException`으로 실패합니다.
+- `auth.kind = none` → `HttpRestTransport`
+- `auth.kind = apiKey` → `ApiKeyAuthenticator`가 `ApiKeyHeader`(기본 `X-API-Key`)를 주입
+- `auth.kind = loginSession` → `LoginSessionAuthenticator`가 `auth.loginPath`로 로그인합니다.
+  - `Set-Cookie` 세션 쿠키를 보관해 `Cookie` 헤더로 주입
+  - `TokenJsonPath`(예: `data.token`)를 지정하면 bearer 토큰으로 주입
+  - 응답이 401이면 세션을 무효화하고 **한 번만** 재로그인·재전송
+- 자격 증명은 스펙에 저장하지 않습니다. `RestTransportOptions`·환경변수·시크릿 저장소로 주입합니다.
+- 팩토리가 만드는 `HttpClient`는 `UseCookies=false`입니다. 세션 쿠키는 인증 어댑터가 직접
+  `Cookie` 헤더로 넣으므로, 외부 `HttpClient`를 주입할 때도 자동 쿠키 처리를 끄는 편이 중복을 피합니다.
+- 팩토리가 만든 transport는 `MiddlewareRuntime.DisposeAsync`에서 함께 정리됩니다.
+  외부에서 주입한 `HttpClient`는 기본적으로 dispose하지 않으며, 필요하면 `DisposeClient=true`를 사용합니다.
+
+Tusk 스펙 기준 `{amrIP}:{amrPort}` 해석 → `/login` 세션 획득 → `CreateTask` 호출까지
+`RestTransportFactoryTests.Create_TuskSpec_WiresLoginSession_EndToEnd`에서 검증합니다.
 
 ## 아직 하지 않은 것
 
-- `loginSession`/`apiKey` 자동 인증 및 재로그인
+- OAuth2/refresh token, mTLS 클라이언트 인증서, 벤더별 서명
 - WebSocket/MQTT/AMQP/OPC-UA/Modbus 실제 전송 구현
 - Redis/DB 기반 멱등 저장소
 - HTTP 콜백 리스너(ASP.NET Core/Kestrel) 호스팅

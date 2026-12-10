@@ -19,7 +19,7 @@ node --test tools/tests/*.test.mjs
 # 2) 기존 예제가 여전히 유효한지
 node tools/validate.mjs schema/middleware-spec.schema.json examples/tusk.middleware-spec.json examples/kuka.partial.middleware-spec.json
 
-# 3) C# 테스트 + 빌드 (SpecGen 39 + Runtime 27)
+# 3) C# 테스트 + 빌드 (SpecGen 39 + Runtime 36)
 cd generator
 dotnet test MiddlewareSpecKit.slnx
 dotnet build MiddlewareSpecKit.slnx
@@ -65,6 +65,8 @@ dotnet test SpecGen.Runtime.Tests/SpecGen.Runtime.Tests.csproj \
   `SpecGen.Runtime.Tests`에 회귀 테스트를 함께 추가하세요.
 - 새 프로토콜은 `IRuntimeTransport` 구현으로 추가하고, `SpecContract`/`MiddlewareRuntime`은
   전송 구현을 알지 않게 유지하세요.
+- 인증 자격 증명은 스펙이나 소스에 저장하지 말고 `RestTransportOptions`·환경변수·시크릿 저장소로
+  주입하세요. 새 인증 방식은 `IRestAuthenticator` 구현으로 추가합니다.
 - 콜백 핸들러 예외 시에도 반드시 `CallbackOutcome`을 반환해야 합니다 (`alwaysCloseResponse`).
 
 ## 커밋 메시지

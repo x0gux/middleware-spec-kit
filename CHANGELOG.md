@@ -11,12 +11,16 @@
   `SpecContract`(endpoint/callback/stateMapping 조회), `MiddlewareRuntime`(outbound/inbound/생명주기),
   `RetryPolicy`(지수 백오프·실패 분류), `InMemoryIdempotencyStore`(동일 키 1회 처리·in-flight 차단),
   `RuntimeMetrics`(성공/실패/재시도/타임아웃/중복), `IRuntimeTransport` 어댑터 경계
-- **`HttpRestTransport`** — 첫 실제 전송 어댑터 (JSON REST, 요청별 타임아웃, HTTP 오류 분류)
+- **`HttpRestTransport`** — JSON REST 전송 어댑터 (요청별 타임아웃, HTTP 오류 분류)
+- **REST 인증 어댑터** — `RestTransportFactory`가 스펙 `baseUrl` 변수와 `auth.kind`를 읽어
+  `none`/`apiKey`/`loginSession` transport를 조립. `LoginSessionAuthenticator`는 Set-Cookie 세션 쿠키와
+  bearer 토큰을 지원하고 401 시 재로그인 후 1회 재전송. `ApiKeyAuthenticator`는 고정 헤더 주입
+- **Tusk end-to-end 테스트** — `{amrIP}:{amrPort}` 해석 → `/login` 세션 획득 → `CreateTask` 호출까지 검증
 - **`SpecGen.Runtime.Conformance`** — 전송 구현에 독립적인 재사용 적합성 키트.
   `InMemoryTransport` + 13개 검사(라우팅·성공/재시도/영구실패/타임아웃·멱등·콜백 중복·상태 매핑·생명주기)
-- **`SpecGen.Runtime.Tests`** — xUnit 27건 (재시도 정책, 멱등 저장소, 콜백 핸들러, HTTP 전송, 적합성 키트)
+- **`SpecGen.Runtime.Tests`** — xUnit 36건 (재시도 정책, 멱등 저장소, 콜백 핸들러, HTTP 전송, 인증, Tusk end-to-end, 적합성 키트)
 - Node 도구 테스트 35건 (`node:test` — 검증기·프레임 디코드·CHK·CLI 종료코드 게이트)
-- C# 테스트 66건 (SpecGen 39 + Runtime 27, xUnit — SpecService 규칙 표, 템플릿 렌더, 라운드트립)
+- C# 테스트 75건 (SpecGen 39 + Runtime 36, xUnit — SpecService 규칙 표, 템플릿 렌더, 라운드트립)
 - GitHub Actions CI (Node 20/22 매트릭스 + .NET 빌드/테스트 + 런타임 적합성 13검사 + CLI 스모크)
 - `docs/runtime-conformance.md` — 런타임 코어·어댑터·적합성 키트 사용 가이드
 - 실패 예제 6건 (`examples/invalid/`) — 식별자·enum·필수·타입·additionalProperties·포트 형식 위반

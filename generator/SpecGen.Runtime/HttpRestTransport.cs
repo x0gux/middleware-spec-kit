@@ -16,7 +16,7 @@ public sealed class HttpRestTransport : IRuntimeTransport, IDisposable
     private readonly bool _ownsClient;
     private bool _connected;
 
-    public HttpRestTransport(string baseUrl, HttpClient? client = null)
+    public HttpRestTransport(string baseUrl, HttpClient? client = null, bool disposeClient = false)
     {
         if (string.IsNullOrWhiteSpace(baseUrl))
             throw new ArgumentException("baseUrl이 필요합니다.", nameof(baseUrl));
@@ -25,7 +25,7 @@ public sealed class HttpRestTransport : IRuntimeTransport, IDisposable
             throw new ArgumentException($"절대 HTTP(S) URL이 필요합니다: {baseUrl}", nameof(baseUrl));
 
         _baseUri = baseUri;
-        _ownsClient = client is null;
+        _ownsClient = client is null || disposeClient;
         _client = client ?? new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
     }
 

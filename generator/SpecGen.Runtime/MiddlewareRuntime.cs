@@ -25,6 +25,7 @@ public sealed class MiddlewareRuntime : IMiddlewareRuntime, IAsyncDisposable
     private DateTimeOffset? _startedAt;
     private DateTimeOffset? _lastTransitionAt;
     private string? _lastError;
+    private bool _disposed;
 
     internal MiddlewareRuntime(
         MiddlewareSpec spec,
@@ -367,6 +368,9 @@ public sealed class MiddlewareRuntime : IMiddlewareRuntime, IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        if (_disposed) return;
+        _disposed = true;
+
         try
         {
             await StopAsync(CancellationToken.None).ConfigureAwait(false);
@@ -377,6 +381,7 @@ public sealed class MiddlewareRuntime : IMiddlewareRuntime, IAsyncDisposable
         }
         finally
         {
+            if (_transport is IDisposable disposable) disposable.Dispose();
             _lifecycleGate.Dispose();
         }
     }

@@ -23,7 +23,7 @@ node --test tools/tests/*.test.mjs
 # 유효 예제 통과 + 실패 예제 6건이 반드시 거절되는지
 node tools/validate.mjs schema/middleware-spec.schema.json examples/tusk.middleware-spec.json examples/kuka.partial.middleware-spec.json
 
-# C# 테스트 66건 (SpecGen 39 + Runtime 27, xUnit — net8.0/net10.0)
+# C# 테스트 75건 (SpecGen 39 + Runtime 36, xUnit — net8.0/net10.0)
 cd generator && dotnet test MiddlewareSpecKit.slnx
 
 # 런타임 적합성 13검사만 실행
@@ -154,16 +154,31 @@ SpecGen.Runtime
 ├── RetryPolicy           지수 백오프, transient/permanent/timeout 분류
 ├── IdempotencyStore      동일 키 1회 처리 + in-flight 충돌 차단
 ├── RuntimeMetrics        성공/실패/재시도/타임아웃/중복 계측
+├── RestTransportFactory  baseUrl 변수 해석 + auth kind → transport 조립
+├── LoginSessionAuthenticator 로그인 세션 쿠키/토큰 + 401 재로그인
 └── IRuntimeTransport     REST/WebSocket/MQTT/AMQP/OPC-UA/Modbus 어댑터 경계
 ```
 
-- `HttpRestTransport` — 첫 실제 어댑터 (JSON REST, 요청별 타임아웃, 실패 분류)
+- `HttpRestTransport` — JSON REST 어댑터 (요청별 타임아웃, 실패 분류)
+- `RestTransportFactory` — `none`/`apiKey`/`loginSession` 자동 조립, `{amrIP}` 변수 해석
+- `LoginSessionAuthenticator` — `Set-Cookie`/bearer 토큰, 401 시 재로그인 후 1회 재전송
 - `SpecGen.Runtime.Conformance` — `InMemoryTransport` + **13개 적합성 검사**
-- `SpecGen.Runtime.Tests` — xUnit **27건** (재시도 정책·멱등 저장소·콜백·HTTP 전송·적합성)
+- `SpecGen.Runtime.Tests` — xUnit **36건** (재시도·멱등·콜백·HTTP·인증·Tusk end-to-end·적합성)
 
 ```csharp
+var transport = RestTransportFactory.Create(spec, new RestTransportOptions
+{
+    Variables = new Dictionary<string, string>
+    {
+        ["amrIP"] = "10.10.0.10",
+        ["amrPort"] = "7777",
+    },
+    UserName = "operator",
+    Password = Environment.GetEnvironmentVariable("TUSK_PASSWORD")!,
+});
+
 await using var runtime = new RuntimeBuilder(spec)
-    .UseTransport(new HttpRestTransport("http://10.10.0.10:8080"))
+    .UseTransport(transport)
     .UseOptions(new RuntimeOptions
     {
         RetryPolicy = new RetryPolicy { MaxAttempts = 3, BaseDelay = TimeSpan.FromMilliseconds(200) },
