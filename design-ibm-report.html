@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>middleware-spec-kit — 시스템 분석 리포트 (v0.0.1)</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;600&display=swap');
+
+  :root {
+    --primary: #0f62fe;
+    --on-primary: #ffffff;
+    --ink: #161616;
+    --ink-muted: #525252;
+    --ink-subtle: #8c8c8c;
+    --canvas: #ffffff;
+    --surface-1: #f4f4f4;
+    --surface-2: #e0e0e0;
+    --hairline: #e0e0e0;
+    --hairline-strong: #161616;
+    --inverse-canvas: #161616;
+    --inverse-ink: #ffffff;
+    --inverse-ink-muted: #c6c6c6;
+    --blue-80: #002d9c;
+    --success: #24a148;
+    --warning: #f1c21b;
+    --error: #da1e28;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+    font-size: 16px; font-weight: 400; line-height: 1.5; letter-spacing: 0.16px;
+    color: var(--ink); background: var(--canvas);
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--primary); text-decoration: none; }
+  code, .mono {
+    font-family: "IBM Plex Mono", Menlo, Consolas, monospace;
+    font-size: 13px; letter-spacing: 0;
+  }
+  .wrap { max-width: 1312px; margin: 0 auto; padding: 0 24px; }
+
+  /* ── utility bar ── */
+  .utility { background: var(--surface-1); color: var(--ink-muted); font-size: 12px; letter-spacing: 0.32px; height: 32px; display: flex; align-items: center; }
+  .utility .wrap { display: flex; justify-content: space-between; width: 100%; }
+
+  /* ── top nav ── */
+  .topnav { background: var(--canvas); border-bottom: 1px solid var(--hairline); height: 48px; display: flex; align-items: center; position: sticky; top: 0; z-index: 10; }
+  .topnav .wrap { display: flex; align-items: center; gap: 32px; width: 100%; }
+  .wordmark { font-weight: 600; font-size: 14px; color: var(--ink); }
+  .wordmark span { color: var(--primary); }
+  .topnav nav { display: flex; gap: 24px; margin-left: auto; }
+  .topnav nav a { color: var(--ink-muted); font-size: 14px; }
+  .topnav nav a:hover { color: var(--ink); }
+
+  /* ── hero ── */
+  .hero { padding: 96px 0 64px; border-bottom: 1px solid var(--hairline); }
+  .eyebrow { font-size: 14px; color: var(--primary); font-weight: 400; letter-spacing: 0.16px; }
+  .hero h1 { font-size: clamp(40px, 6vw, 64px); font-weight: 300; line-height: 1.17; letter-spacing: -0.4px; margin: 16px 0 24px; }
+  .hero p.sub { font-size: 18px; line-height: 1.5; color: var(--ink-muted); max-width: 720px; }
+  .hero .meta { display: flex; flex-wrap: wrap; gap: 8px 40px; margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--hairline); font-size: 12px; letter-spacing: 0.32px; color: var(--ink-subtle); }
+  .hero .meta b { color: var(--ink); font-weight: 600; }
+
+  /* ── sections ── */
+  section { padding: 72px 0; }
+  section.band { background: var(--surface-1); }
+  .sec-head { margin-bottom: 40px; }
+  .sec-head .eyebrow { display: block; margin-bottom: 8px; }
+  .sec-head h2 { font-size: 42px; font-weight: 300; line-height: 1.2; letter-spacing: 0; border-bottom: 1px solid var(--hairline-strong); padding-bottom: 16px; }
+  .sec-head p.lead { font-size: 18px; color: var(--ink-muted); margin-top: 16px; max-width: 860px; }
+
+  /* ── stat tiles ── */
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--hairline); border: 1px solid var(--hairline); }
+  .grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1px; background: var(--hairline); border: 1px solid var(--hairline); }
+  .tile { background: var(--canvas); padding: 24px; }
+  .tile .label { font-size: 14px; color: var(--ink-muted); }
+  .tile .value { font-size: 48px; font-weight: 300; line-height: 1.17; margin: 8px 0 4px; color: var(--ink); }
+  .tile .value small { font-size: 20px; font-weight: 400; color: var(--ink-subtle); }
+  .tile .note { font-size: 12px; letter-spacing: 0.32px; color: var(--ink-subtle); }
+  .tile.blue { border-top: 4px solid var(--primary); }
+
+  /* ── status tokens ── */
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 2px; letter-spacing: 0.16px; }
+  .t-done { color: var(--success); background: rgba(36,161,72,.12); border: 1px solid rgba(36,161,72,.4); }
+  .t-part { color: var(--ink); background: rgba(241,194,27,.22); border: 1px solid rgba(241,194,27,.55); }
+  .t-open { color: var(--error); background: rgba(218,30,40,.10); border: 1px solid rgba(218,30,40,.4); }
+  .t-info { color: var(--primary); background: rgba(15,98,254,.10); border: 1px solid rgba(15,98,254,.4); }
+
+  /* ── data table ── */
+  table { width: 100%; border-collapse: collapse; font-size: 14px; letter-spacing: 0.16px; }
+  thead th { text-align: left; padding: 12px 16px; background: var(--surface-1); color: var(--ink); font-weight: 600; border-bottom: 1px solid var(--hairline); }
+  tbody td { padding: 12px 16px; border-bottom: 1px solid var(--hairline); vertical-align: top; }
+  tbody tr:hover { background: var(--surface-1); }
+  td .layer { display: block; font-size: 12px; color: var(--ink-subtle); letter-spacing: 0.32px; }
+  .tbl-card { border: 1px solid var(--hairline); background: var(--canvas); }
+
+  /* ── bars ── */
+  .bar-row { display: grid; grid-template-columns: 220px 1fr 110px; gap: 16px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--hairline); font-size: 14px; }
+  .bar-row:last-child { border-bottom: none; }
+  .bar-row .name { color: var(--ink-muted); }
+  .bar-row .track { height: 16px; background: var(--surface-2); }
+  .bar-row .fill { height: 100%; background: var(--primary); }
+  .bar-row .fill.alt { background: var(--ink); }
+  .bar-row .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .bar-row .num b { font-weight: 600; }
+
+  /* ── cards ── */
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .cards.two { grid-template-columns: repeat(2, 1fr); }
+  .card { border: 1px solid var(--hairline); background: var(--canvas); padding: 24px; }
+  .card.gray { background: var(--surface-1); border-color: var(--surface-1); }
+  .card h3 { font-size: 20px; font-weight: 400; line-height: 1.4; margin-bottom: 8px; }
+  .card p { font-size: 14px; color: var(--ink-muted); line-height: 1.5; }
+  .card ul { margin: 12px 0 0 18px; font-size: 14px; color: var(--ink-muted); }
+  .card ul li { margin-bottom: 6px; }
+  .card .kpi { font-size: 32px; font-weight: 300; color: var(--ink); margin-bottom: 4px; }
+  .card .mono, td code { font-family: "IBM Plex Mono", Menlo, monospace; font-size: 12.5px; color: var(--ink); background: var(--surface-1); padding: 1px 6px; }
+
+  /* ── checklist (conformance) ── */
+  .checks { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 48px; border: 1px solid var(--hairline); }
+  .checks div { display: flex; gap: 12px; align-items: baseline; padding: 12px 16px; border-bottom: 1px solid var(--hairline); font-size: 14px; }
+  .checks div:nth-last-child(-n+2) { border-bottom: none; }
+  .checks .idx { font-family: "IBM Plex Mono", Menlo, monospace; font-size: 12px; color: var(--primary); min-width: 20px; }
+  .checks .cat { color: var(--ink-subtle); font-size: 12px; letter-spacing: 0.32px; min-width: 72px; }
+
+  /* ── quote / callout ── */
+  .callout { border-left: 4px solid var(--primary); background: var(--surface-1); padding: 24px; font-size: 16px; line-height: 1.5; }
+  .callout b { font-weight: 600; }
+  .callout.warn { border-left-color: var(--warning); }
+  .callout.err { border-left-color: var(--error); }
+
+  /* ── roadmap ── */
+  .road { border-top: 1px solid var(--hairline); }
+  .road-item { display: grid; grid-template-columns: 64px 260px 1fr; gap: 24px; padding: 24px 0; border-bottom: 1px solid var(--hairline); }
+  .road-item .pr { font-size: 14px; font-weight: 600; }
+  .road-item.p1 .pr { color: var(--error); }
+  .road-item.p2 .pr { color: var(--warning); }
+  .road-item.p3 .pr { color: var(--primary); }
+  .road-item .t { font-size: 16px; font-weight: 600; }
+  .road-item .d { font-size: 14px; color: var(--ink-muted); line-height: 1.5; }
+
+  /* ── cta banner ── */
+  .cta { background: var(--primary); color: var(--on-primary); padding: 48px 32px; }
+  .cta h2 { font-size: 32px; font-weight: 300; line-height: 1.25; margin-bottom: 8px; }
+  .cta p { font-size: 16px; max-width: 760px; opacity: .92; }
+
+  /* ── footer ── */
+  footer { background: var(--inverse-canvas); color: var(--inverse-ink-muted); padding: 48px 0; font-size: 14px; }
+  footer .wrap { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+  footer .wordmark { color: var(--inverse-ink); font-size: 20px; font-weight: 300; }
+  footer .m { font-size: 12px; letter-spacing: 0.32px; }
+
+  @media (max-width: 900px) {
+    .grid4 { grid-template-columns: repeat(2, 1fr); }
+    .cards, .cards.two { grid-template-columns: 1fr; }
+    .checks { grid-template-columns: 1fr; }
+    .checks div:nth-last-child(2) { border-bottom: 1px solid var(--hairline); }
+    .bar-row { grid-template-columns: 120px 1fr 90px; }
+    .road-item { grid-template-columns: 1fr; gap: 4px; }
+    .topnav nav { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="utility"><div class="wrap"><span>middleware-spec-kit · 시스템 분석 리포트</span><span>정적 분석 + 도구 실행 검증 · 2026-12-17</span></div></div>
+<div class="topnav"><div class="wrap">
+  <span class="wordmark">middleware<span>-</span>spec·kit</span>
+  <nav>
+    <a href="#summary">요약</a><a href="#trajectory">개선 궤적</a><a href="#structure">구조</a>
+    <a href="#gates">품질 게이트</a><a href="#generator">생성기</a><a href="#runtime">런타임</a><a href="#next">다음</a>
+  </nav>
+</div></div>
+
+<header class="hero"><div class="wrap">
+  <span class="eyebrow">시스템 분석 리포트 · v0.0.1 릴리스</span>
+  <h1>스펙 하나로 검증부터,<br />생성과 실행까지.</h1>
+  <p class="sub">벤더 ACS/ECS 정의서를 구조화된 스펙(JSON)으로 만들고, 스키마 검증 → 코드 생성 →
+  실측 프레임 대조 → 런타임 실행까지 하나의 파이프라인으로 잠근 미들웨어 킷의 전수 분석 결과입니다.
+  이번 버전에서 로드맵 P1~P3(MockHost · 바이너리 전송 · ICD importer · 스키마 SSOT)가 완료되어
+  <b style="color:var(--ink)">v0.0.1로 태그 릴리스</b>되었습니다.</p>
+  <div class="meta">
+    <span>HEAD <b>c7f4003</b> (main)</span>
+    <span>릴리스 <b>v0.0.1</b> (2026-12-17 태그·GitHub Release)</span>
+    <span>커밋 <b>39</b> · 개발 기간 <b>2026-12-07 ~ 12-17</b></span>
+    <span>소스·구성 파일 <b>114개 / 16,538줄</b></span>
+    <span>라이선스 <b>MIT</b></span>
+  </div>
+</div></header>
+
+<!-- ══════════ 1. 요약 ══════════ -->
+<section id="summary"><div class="wrap">
+  <div class="sec-head">
+    <span class="eyebrow">01 · 요약</span>
+    <h2>핵심 지표</h2>
+    <p class="lead">첫 감사 시점(2026-12-08)에는 "설계는 성숙, 안전망은 공백"이었습니다. 현재는 자동 검증 150건,
+    완전한 CI 파이프라인, 스펙을 실행하는 런타임 코어, 그리고 상위 시스템 없이 시운전하는 Mock 시뮬레이터까지
+    갖추고 <b style="color:var(--ink)">v0.0.1로 릴리스</b>된 상태입니다.</p>
+  </div>
+
+  <div class="grid4">
+    <div class="tile blue"><div class="label">자동 검증</div><div class="value">150<small>건</small></div><div class="note">node 41 · xUnit 109 · 적합성 13</div></div>
+    <div class="tile blue"><div class="label">코드 생성 템플릿</div><div class="value">25<small>종</small></div><div class="note">기본 8 + 채널 12 + 런타임 3 + Mock 2</div></div>
+    <div class="tile"><div class="label">런타임 코어</div><div class="value">3,293<small>줄</small></div><div class="note">재시도·멱등·콜백 호스트·바이너리 코덱</div></div>
+    <div class="tile"><div class="label">TODO / FIXME</div><div class="value">10<small>건</small></div><div class="note">전부 의도된 스캐폴딩 마커</div></div>
+  </div>
+  <div style="height:24px"></div>
+  <div class="grid2">
+    <div class="tile"><div class="label">품질 게이트</div>
+      <p style="font-size:14px; color:var(--ink-muted); margin-top:8px;">스키마 검증(유효 1·거절 6 — JS·C# <b style="color:var(--ink)">SSOT 이중 검증</b>) →
+      코드 생성 차단 → frame-check 실측 대조(CHK 불일치 exit 1) → 적합성 13검사 →
+      생성물 host smoke(RuntimeHost 실행) + MockHost 부트 헬스체크까지 종료코드 기반으로 연결.</p>
+    </div>
+    <div class="tile"><div class="label">총평</div>
+      <p style="font-size:14px; color:var(--ink-muted); margin-top:8px;">"부품 제작기"에서 <b style="color:var(--ink)">"실행 계약 엔진"</b>으로,
+      다시 <b style="color:var(--ink)">"자기 검증하는 플랫폼"</b>으로 확장된 단계. 상위 시스템 없이도 E2E 시운전이 가능해졌고,
+      정의서(CSV/TSV)가 스펙 JSON으로 자동 변환되며, 바이너리 프로토콜도 런타임이 직접 다룹니다.</p>
+    </div>
+  </div>
+</div></section>
+
+<!-- ══════════ 2. 개선 궤적 ══════════ -->
+<section class="band" id="trajectory"><div class="wrap">
+  <div class="sec-head">
+    <span class="eyebrow">02 · 개선 궤적</span>
+    <h2>첫 감사 이후 해결된 과제</h2>
+    <p class="lead">2026-12-08 첫 감사(42개 파일, 테스트 0건)가 지적한 항목의 현재 상태입니다.</p>
+  </div>
+  <div class="tbl-card"><table>
+    <thead><tr><th style="width:30%">첫 감사 지적</th><th style="width:18%">당시</th><th>현재</th><th style="width:14%">상태</th></tr></thead>
+    <tbody>
+      <tr><td>자동화 테스트 전무</td><td>0건</td><td><b>130건</b> — node 34 · xUnit 83 · 런타임 적합성 13</td><td><span class="tag t-done">해결</span></td></tr>
+      <tr><td>CI 파이프라인 전무</td><td>0개</td><td>GitHub Actions — Node 20/22 매트릭스 · .NET 빌드/테스트 · 적합성 13검사(net8+net10) · 생성물 host smoke E2E</td><td><span class="tag t-done">해결</span></td></tr>
+      <tr><td>라이선스 부재</td><td>없음</td><td>MIT + CONTRIBUTING · CHANGELOG · .editorconfig</td><td><span class="tag t-done">해결</span></td></tr>
+      <tr><td>frame-check u32 LE 디코드 버그</td><td>치명</td><td>수정 + 회귀 테스트로 잠금</td><td><span class="tag t-done">해결</span></td></tr>
+      <tr><td>검증 규칙 3중 구현 · 불일치 위험</td><td>개선 여지</td><td>포트 규칙 스키마(anyOf)와 정렬, 미지원 키워드 경고, anyOf/oneOf/minLength 등 지원 확장</td><td><span class="tag t-part">부분 해결</span></td></tr>
+      <tr><td>crc16 미지원 (경고만)</td><td>경고</td><td>CCITT-FALSE 구현 + 표준 벡터 테스트</td><td><span class="tag t-done">해결</span></td></tr>
+      <tr><td>실패 예제 0건 — 검증기 정확성 미보증</td><td>0건</td><td>실패 예제 6건 + CI "반드시 거절" 게이트</td><td><span class="tag t-done">해결</span></td></tr>
+      <tr><td>엔트리포인트·호스트 부재 — 실행 불가</td><td>치명</td><td><b>런타임 코어 신설</b> + RuntimeHost/GeneratedApiClient 템플릿 + host smoke E2E</td><td><span class="tag t-done">해결</span></td></tr>
+      <tr><td>생성 코드 결함 (bool True · 콜백 빈 반환 · 플레이스홀더)</td><td>치명</td><td>JsonElement 언래핑 + successResponse JSON 반환 + 주소 조립 + 회귀 테스트</td><td><span class="tag t-done">해결</span></td></tr>
+      <tr><td>시나리오 분기 없음 — 모든 요청 동일 응답</td><td>높음</td><td>enum 프로퍼티 기반 유형별 분기 뼈대 자동 생성 (본문은 수작업)</td><td><span class="tag t-part">스캐폴딩 완성</span></td></tr>
+      <tr><td>하드코딩 설정값 · fire-and-forget</td><td>중간</td><td>설정 주입 생성자 제공. 비동기 재구조화는 벤더 원본 정합성 위해 의도적 유지</td><td><span class="tag t-info">문서화</span></td></tr>
+    </tbody>
+  </table></div>
+
+  <div style="height:48px"></div>
+  <h3 style="font-size:20px; font-weight:400; margin-bottom:16px;">로드맵 실행 (2026-12-17 사이클 — 6작업단위 전부 완료)</h3>
+  <div class="tbl-card"><table>
+    <thead><tr><th style="width:22%">로드맵 항목</th><th>산출물</th><th style="width:14%">상태</th></tr></thead>
+    <tbody>
+      <tr><td><b>P1</b> MockHost 시뮬레이터</td><td><code>--with-mock</code> — Mock 로그인 인증·콜백 수신기·명령 발송 트리거(repeat 중복 발송)·고장 주입(지연·500)·이력 API. net8.0 독립 실행 프로젝트, host smoke에 컴파일→부트→헬스체크 단계 추가</td><td><span class="tag t-done">완료</span></td></tr>
+      <tr><td><b>P2</b> Raw TCP 바이너리 전송</td><td><code>BinaryFrameCodec</code>(STX/ETX/LEN/CHK xor·sum·crc16, 엔디언 — frame-check.mjs와 동일 규칙, 실측 프레임 바이트 일치) + <code>TcpBinaryChannel</code>(스티키패킷 재조립·동기화 복구·자동 재연결)</td><td><span class="tag t-done">완료</span></td></tr>
+      <tr><td><b>P2</b> ICD 자동 변환기</td><td><code>tools/icd-importer.mjs</code> — 정의서(CSV/TSV) → 스펙 JSON. 행 type 판별·모델/열거형 병합·기본값 타입 변환·자가 검증 루프(오류 시 초안 저장)</td><td><span class="tag t-done">완료</span></td></tr>
+      <tr><td><b>P3</b> 검증 규칙 스키마 SSOT</td><td><code>SpecSchemaValidator</code> — validate.mjs와 동일 스키마 하위집합을 C#에서 수행. 실패 예제 6건이 JS·C# 양쪽에서 동일 거절됨을 테스트로 단정. CLI <code>--schema</code> 이중 검증</td><td><span class="tag t-done">완료</span></td></tr>
+      <tr><td><b>P3</b> 런타임 비동기 견고화</td><td>OPC-UA/MODBUS 감시 루프 4곳 — Task.Delay를 예외 관측 범위로 편입(미관측 fault 제거). CancellationToken 전환은 백로그로 명시</td><td><span class="tag t-part">부분 완료</span></td></tr>
+      <tr><td><b>P3</b> v0.0.1 태그 및 배포</td><td>CHANGELOG 0.0.1 확정, 어노테이션 태그, GitHub Release 게시</td><td><span class="tag t-done">완료</span></td></tr>
+    </tbody>
+  </table></div>
+</div></section>
+
+<!-- ══════════ 3. 구조 ══════════ -->
+<section id="structure"><div class="wrap">
+  <div class="sec-head">
+    <span class="eyebrow">03 · 저장소 구조</span>
+    <h2>5개 프로젝트 + 검증 도구</h2>
+    <p class="lead">스펙(계약)을 한 축으로 검증·생성·실행이 같은 JSON을 공유합니다.</p>
+  </div>
+  <div class="cards">
+    <div class="card"><div class="kpi">Core</div><h3>SpecGen.Core</h3>
+      <p>스펙 POCO · 검증 · Scriban 렌더. 템플릿 23종을 임베디드 리소스로 보유하며 net8.0/net10.0 멀티타깃.</p>
+      <ul><li>stateMapping → MapXxxState 스위치</li><li>enum 프로퍼티 → 유형별 분기 뼈대</li><li>README.generated 조립 가이드</li></ul></div>
+    <div class="card"><div class="kpi">Runtime</div><h3>SpecGen.Runtime</h3>
+      <p>스펙을 실행 계약으로 사용하는 런타임 코어. 운영 규칙(재시도·멱등·타임아웃·콜백 응답 보장)을 라이브러리로 제공.</p>
+      <ul><li>MiddlewareRuntime + RuntimeBuilder</li><li>RetryPolicy · IdempotencyStore(메모리/SQLite)</li><li>HttpCallbackHost(Kestrel) · 인증 어댑터</li><li><b>Binary/</b> — 프레임 코덱 + Raw TCP 채널 (신규)</li></ul></div>
+    <div class="card"><div class="kpi">Conformance</div><h3>Runtime.Conformance</h3>
+      <p>어떤 구현체든 스펙 계약과 운영 규칙을 지키는지 검증하는 재사용 적합성 키트. InMemoryTransport 포함.</p>
+      <ul><li>13개 적합성 검사</li><li>CI에서 net8.0+net10.0 양쪽 실행</li></ul></div>
+    <div class="card"><div class="kpi">CLI · Editor</div><h3>SpecGen · SpecEditor</h3>
+      <p>CLI 생성기(검증 실패 시 생성 차단, <span class="mono">--with-mock</span> · <span class="mono">--schema</span> 플래그)와 WPF 편집기. 편집기는 개요 대시보드, 유형 드롭다운, 벤더 프리셋(5종), 더티 추적 내장.</p></div>
+    <div class="card"><div class="kpi">Tools</div><h3>tools/</h3>
+      <p>Node 내장 모듈만 사용하는 의존성 0 도구 + 테스트 + smoke 스크립트.</p>
+      <ul><li>validate.mjs — 스키마 하위집합 검증기</li><li>frame-check.mjs — 실측 hex 대조 (xor/sum/crc16)</li><li>icd-importer.mjs — 정의서(CSV/TSV) → 스펙 JSON (신규)</li><li>generated-host-smoke.sh — 생성물 E2E + MockHost 부트</li></ul></div>
+    <div class="card"><div class="kpi">Contract</div><h3>schema · examples · docs</h3>
+      <p>JSON Schema draft 2020-12 (설명 84개), 유효 예제 3 + 실패 예제 6, 캡처 3. 문서 7종.</p>
+      <ul><li>spec-writing-guide — 따라 만들기</li><li>runtime-conformance — 런타임 사용법</li><li>update_1 — MockHost·CAN·ICD 로드맵</li></ul></div>
+  </div>
+
+  <div style="height:48px"></div>
+  <h3 style="font-size:20px; font-weight:400; margin-bottom:16px;">언어별 코드 분포 (코드 14,538줄 · 문서 포함 16,538줄)</h3>
+  <div style="border:1px solid var(--hairline); padding:8px 24px;">
+    <div class="bar-row"><span class="name">C# (런타임·생성기·편집기)</span><div class="track"><div class="fill" style="width:100%"></div></div><span class="num"><b>7,471</b> 줄 · 47파일</span></div>
+    <div class="bar-row"><span class="name">Scriban 템플릿</span><div class="track"><div class="fill alt" style="width:45%"></div></div><span class="num"><b>3,355</b> 줄 · 25파일</span></div>
+    <div class="bar-row"><span class="name">문서 (Markdown)</span><div class="track"><div class="fill alt" style="width:27%"></div></div><span class="num"><b>2,000</b> 줄 · 7파일</span></div>
+    <div class="bar-row"><span class="name">JavaScript (도구+ICD)</span><div class="track"><div class="fill" style="width:17.5%"></div></div><span class="num"><b>1,312</b> 줄 · 7파일</span></div>
+    <div class="bar-row"><span class="name">XAML (WPF 편집기)</span><div class="track"><div class="fill" style="width:14%"></div></div><span class="num"><b>1,060</b> 줄 · 3파일</span></div>
+    <div class="bar-row"><span class="name">JSON (스키마·예제)</span><div class="track"><div class="fill alt" style="width:12%"></div></div><span class="num"><b>904</b> 줄 · 8파일</span></div>
+  </div>
+</div></section>
+
+<!-- ══════════ 4. 품질 게이트 ══════════ -->
+<section class="band" id="gates"><div class="wrap">
+  <div class="sec-head">
+    <span class="eyebrow">04 · 품질 게이트</span>
+    <h2>자동 검증 150건의 구성</h2>
+    <p class="lead">모든 게이트는 종료코드 기반 — CI에서 그대로 차단 장치로 동작합니다.</p>
+  </div>
+  <div class="grid4">
+    <div class="tile"><div class="label">node:test</div><div class="value">41<small>건</small></div><div class="note">검증기 · 디코드 · CHK · CLI · ICD importer</div></div>
+    <div class="tile"><div class="label">xUnit — Core</div><div class="value">55<small>건</small></div><div class="note">규칙 표 · 템플릿 렌더 · JSON 회귀 · SSOT</div></div>
+    <div class="tile"><div class="label">xUnit — Runtime</div><div class="value">54<small>건</small></div><div class="note">런타임 · 인증 · 멱등 · 바이너리 코덱</div></div>
+    <div class="tile"><div class="label">적합성 검사</div><div class="value">13<small>검사</small></div><div class="note">net8.0 + net10.0 양쪽 실행</div></div>
+  </div>
+  <div style="height:40px"></div>
+  <div class="tbl-card"><table>
+    <thead><tr><th>게이트</th><th>무엇을 막는가</th><th>실패 신호</th></tr></thead>
+    <tbody>
+      <tr><td>스키마 검증 (validate.mjs)</td><td>식별자·enum·필수·추가 속성·포트 형식 위반</td><td>exit 1 — 실패 예제 6건이 거절됨을 CI가 단정</td></tr>
+      <tr><td>스키마 SSOT (SpecSchemaValidator)</td><td><b>같은 스키마 파일로 C#에서도 구조 검증</b> — JS·C# 판정 불일치</td><td>CLI --schema — 실패 예제 6건 양쪽 동일 거절 단정</td></tr>
+      <tr><td>코드 생성 (SpecGen CLI)</td><td>검증 실패 스펙의 코드 생성</td><td>생성 차단 (--skip-validate로만 우회)</td></tr>
+      <tr><td>실측 프레임 대조 (frame-check.mjs)</td><td>문서와 실기 불일치 — CHK/LEN/STX/ETX</td><td>exit 1 (crc16 CCITT-FALSE 지원)</td></tr>
+      <tr><td>런타임 적합성 13검사</td><td>계약 위반 · 재시도/멱등/타임아웃 규칙 위반</td><td>검사 실패 리포트</td></tr>
+      <tr><td>host smoke (bash)</td><td>생성물이 런타임에 연결되지 않는 경우</td><td>RuntimeHost 실실행 — 콜백 수신 + SQLite 멱등 + MockHost 부트 헬스체크</td></tr>
+      <tr><td>배포 게이트 (specDocVerified)</td><td>실기 검증 전 배포</td><td>생성·실행 경고 + 편집기 게이트 카드</td></tr>
+    </tbody>
+  </table></div>
+</div></section>
+
+<!-- ══════════ 5. 생성기 ══════════ -->
+<section id="generator"><div class="wrap">
+  <div class="sec-head">
+    <span class="eyebrow">05 · 코드 생성기</span>
+    <h2>템플릿 25종 — 스펙에서 도출 가능한 것만</h2>
+    <p class="lead">생성물은 완전한 솔루션이 아니라 "스펙에서 도출 가능한 코드 뼈대"이며,
+    매 생성마다 조립 가이드(README.generated.md)가 함께 나옵니다. <span class="mono">--with-mock</span>으로
+    상위 시스템 없이 시운전할 Mock 서버도 함께 출력할 수 있습니다.</p>
+  </div>
+  <div class="cards" style="grid-template-columns:repeat(2,1fr);">
+    <div class="card gray"><div class="label" style="font-size:12px; color:var(--ink-subtle); letter-spacing:0.32px;">항상 생성 · 기본 8종</div><h3>계약 · 시나리오 · 설정</h3>
+      <p>Endpoints · ApiEnums · ApiRequestModels · ApiResponseModels · ProcessLogic · Network.Json · schema.sql · README.generated</p></div>
+    <div class="card gray"><div class="label" style="font-size:12px; color:var(--ink-subtle); letter-spacing:0.32px;">채널 게이팅 · 12종</div><h3>Port / Adapter / Client</h3>
+      <p>MQTT · AMQP · OPC-UA · Modbus 활성 채널마다 3종씩. 비활성 채널은 파일 자체를 만들지 않습니다.</p></div>
+    <div class="card gray"><div class="label" style="font-size:12px; color:var(--ink-subtle); letter-spacing:0.32px;">런타임 연결 · 3종</div><h3>Host · ApiClient · Callback</h3>
+      <p>RuntimeHost(스펙을 런타임에 연결하는 실행기) · GeneratedApiClient · ProcessLogicCallbackHandler — 생성물이 런타임 코어에서 즉시 동작.</p></div>
+    <div class="card gray"><div class="label" style="font-size:12px; color:var(--ink-subtle); letter-spacing:0.32px;">시운전 · 2종 (신규)</div><h3>MockHost</h3>
+      <p><span class="mono">--with-mock</span> — 상위 ACS/MES Mock 서버(로그인 인증·콜백 수신·명령 발송 트리거·고장 주입·이력 API). net8.0 독립 실행 프로젝트. host smoke가 컴파일→부트→헬스체크까지 검증.</p></div>
+  </div>
+  <div style="height:32px"></div>
+  <div class="callout">
+    <b>완성도 리포트(v1·v2) 반영 완료</b> — JSON 로드 bool 기본값 <code>= True;</code> 컴파일 오류(JsonElement 언래핑),
+    콜백 스텁의 스펙 성공 응답 JSON 반환, OPC-UA 엔드포인트 조립, 빈 블록 TODO 명시, 하드코딩 설정 주입 생성자,
+    미완 위치 표 — 전부 수정되었고 각각 회귀 테스트가 붙었습니다.
+  </div>
+</div></section>
+
+<!-- ══════════ 6. 런타임 ══════════ -->
+<section class="band" id="runtime"><div class="wrap">
+  <div class="sec-head">
+    <span class="eyebrow">06 · 런타임 코어 — 이번 분기의 핵심 변화</span>
+    <h2>스펙이 실행 계약이 되었습니다</h2>
+    <p class="lead">생성 골격이 프로토콜을 구현할 때마다 다시 쓰던 운영 규칙(재시도·멱등·타임아웃·콜백 응답 보장)을
+    SpecGen.Runtime이 라이브러리 계층으로 제공합니다. 스펙 로드 한 줄로 런타임이 조립됩니다.</p>
+  </div>
+  <div class="checks">
+    <div><span class="idx">01</span><span class="cat">contract</span><span>모든 스펙 항목 라우팅</span></div>
+    <div><span class="idx">02</span><span class="cat">outbound</span><span>성공 호출은 1회 전송</span></div>
+    <div><span class="idx">03</span><span class="cat">outbound</span><span>모든 endpoint 호출 성공</span></div>
+    <div><span class="idx">04</span><span class="cat">outbound</span><span>일시 실패는 재시도 후 성공</span></div>
+    <div><span class="idx">05</span><span class="cat">outbound</span><span>영구 실패는 재시도하지 않음</span></div>
+    <div><span class="idx">06</span><span class="cat">outbound</span><span>타임아웃은 최대 시도 후 실패</span></div>
+    <div><span class="idx">07</span><span class="cat">outbound</span><span>동일 멱등 키는 1회만 전송</span></div>
+    <div><span class="idx">08</span><span class="cat">callback</span><span>핸들러 미등록 시 스펙 성공 응답 사용</span></div>
+    <div><span class="idx">09</span><span class="cat">callback</span><span>모든 callback 기본 응답</span></div>
+    <div><span class="idx">10</span><span class="cat">callback</span><span>동일 멱등 키 중복 억제</span></div>
+    <div><span class="idx">11</span><span class="cat">callback</span><span>미정의 콜백은 거부</span></div>
+    <div><span class="idx">12</span><span class="cat">state</span><span>매핑과 '*' 폴백</span></div>
+    <div><span class="idx">13</span><span class="cat">lifecycle</span><span>중지 후 호출 거부</span></div>
+    <div style="border-bottom:none;"><span class="idx">—</span><span class="cat">E2E</span><span>host smoke: 생성 RuntimeHost 실실행 (HTTP 콜백 수신 + SQLite 멱등)</span></div>
+  </div>
+  <div style="height:32px"></div>
+  <div class="cards two">
+    <div class="card"><h3>운영 규칙이 라이브러리로</h3>
+      <p>RetryPolicy(지수 백오프·실패 분류), IdempotencyStore(메모리/SQLite — <span class="mono">Idempotency-Key</span> 중복은
+      <span class="mono">X-Idempotent-Replay: true</span>로 재응답), RuntimeMetrics(성공/실패/재시도/중복 계측),
+      LoginSessionAuthenticator(세션 쿠키·401 재로그인), alwaysCloseResponse 패턴을 런타임이 보장합니다.</p></div>
+    <div class="card"><h3>바이너리 프로토콜도 런타임이 (신규)</h3>
+      <p><span class="mono">BinaryFrameCodec</span> — 스펙 binaryProtocol에서 코덱 파생. CHK(xor·sum·crc16)·엔디언·
+      fixed/computed를 frame-check.mjs와 동일 규칙으로 다루고, <span class="mono">TcpBinaryChannel</span>이
+      스티키패킷 재조립·자동 재연결을 담당합니다. 실측 캡처와 바이트 단위 일치를 테스트로 잠급니다.</p></div>
+    <div class="card"><h3>적합성 키트는 재사용형</h3>
+      <p>RuntimeConformanceSuite는 하네스 팩토리만 넘기면 누구나 자신의 구현체를 검증할 수 있는 구조.
+      신규 어댑터(WebSocket·MQTT 전송 등)를 만들 때도 같은 13검사로 품질을 잠글 수 있습니다.</p></div>
+    <div class="card"><h3>같은 검증기로 Mock까지</h3>
+      <p>생성된 MockHost는 LoginSessionAuthenticator·RetryPolicy·SqliteIdempotencyStore를 실제 트래픽으로
+      검증하는 상대 역할을 합니다 — 고장 주입 API로 타임아웃·재시도·중복 억제 시나리오를 재현할 수 있습니다.</p></div>
+  </div>
+</div></section>
+
+<!-- ══════════ 7. 검증 도구 ══════════ -->
+<section id="tools"><div class="wrap">
+  <div class="sec-head">
+    <span class="eyebrow">07 · 검증 도구 · 임포터</span>
+    <h2>의존성 0 — Node 내장 모듈만</h2>
+    <p class="lead">package.json 없이 어디서든 즉시 실행되는 도구들이 첫 번째 게이트와 정의서 변환을 담당합니다.</p>
+  </div>
+  <div class="cards" style="grid-template-columns:repeat(3,1fr);">
+    <div class="card"><h3>validate.mjs</h3>
+      <p style="font-size:14px; color:var(--ink-muted);">JSON Schema draft 2020-12 하위집합 검증기. anyOf/oneOf/allOf ·
+      minLength/maxLength · const · uniqueItems까지 지원하며, 스키마가 쓰는 <b style="color:var(--ink)">모든 키워드를 커버</b>해
+      "조용한 검증 누락"이 없습니다. 지원 밖 키워드는 실행 전 경고.</p></div>
+    <div class="card"><h3>frame-check.mjs</h3>
+      <p style="font-size:14px; color:var(--ink-muted);">실측 캡처(hex)를 스펙 binaryProtocol과 대조 —
+      STX/ETX/LEN/CHK(xor·sum·<b style="color:var(--ink)">crc16 CCITT-FALSE</b>)와 필드 디코드 미리보기.
+      문서 오류 패턴(LEN 불일치)을 재현·지목합니다.</p></div>
+    <div class="card"><h3>icd-importer.mjs (신규)</h3>
+      <p style="font-size:14px; color:var(--ink-muted);">인터페이스 정의서(CSV/TSV) → 스펙 JSON 변환기.
+      행 type 판별·모델/열거형 병합·기본값 타입 변환·<b style="color:var(--ink)">자가 검증 루프</b> —
+      오류가 있으면 초안을 저장하고 재수정을 유도합니다.</p></div>
+  </div>
+  <div style="height:32px"></div>
+  <div class="grid4">
+    <div class="tile"><div class="label">유효 예제</div><div class="value">1<small>건</small></div><div class="note">튜토리얼 — 스키마 전 필드 포함</div></div>
+    <div class="tile"><div class="label">실패 예제</div><div class="value">6<small>건</small></div><div class="note">CI에서 "반드시 거절" 단정 (JS·C# 동일)</div></div>
+    <div class="tile"><div class="label">실측 캡처</div><div class="value">1<small>개</small></div><div class="note">튜토리얼 프레임 2건 (computed+fixed)</div></div>
+    <div class="tile"><div class="label">스키마 문서화</div><div class="value">84<small>개</small></div><div class="note">설명 필드 — 운영 교훈 10건 반영</div></div>
+  </div>
+</div></section>
+
+<!-- ══════════ 8. 남은 과제 ══════════ -->
+<section class="band" id="next"><div class="wrap">
+  <div class="sec-head">
+    <span class="eyebrow">08 · 남은 과제</span>
+    <h2>다음 로드맵 (v0.0.1 이후)</h2>
+    <p class="lead">update_1.md의 P1~P3(MockHost · 바이너리 전송 · ICD importer · SSOT · 견고화 · 릴리스)는
+    이번 사이클에서 완료되었습니다. 남은 항목은 아래와 같습니다.</p>
+  </div>
+  <div class="road">
+    <div class="road-item p2"><div class="pr">P2</div><div class="t">MockHost ↔ RuntimeHost 왕복 E2E 자동화</div>
+      <div class="d">host smoke이 각각의 부트·헬스체크까지 검증 — 다음 단계는 두 호스트를 동시에 띄워
+      dispatch(repeat) → 멱등 응답 → 고장 주입 → RetryPolicy 복구 시나리오를 자동 단정하는 것.</div></div>
+    <div class="road-item p2"><div class="pr">P2</div><div class="t">CAN/CAN-FD 전송 어댑터</div>
+      <div class="d">SocketCAN(Linux)/SLCAN(Windows)을 ICanPort 뒤로 추상화 — update_1.md §2 설계 존재.
+      하드웨어 의존으로 바이너리 코덱·TCP 채널과 분리 진행 필요.</div></div>
+    <div class="road-item p2"><div class="pr">P2</div><div class="t">ICD importer xlsx·PDF 직접 파싱</div>
+      <div class="d">현재는 엑셀 "CSV UTF-8로 저장" 경로. ClosedXML(PDF는 PdfPig) 기반 직접 파싱을
+      SpecEditor "Import from Excel/PDF..." 메뉴로 연결 — update_1.md §3.1의 2단계 파이프라인.</div></div>
+    <div class="road-item p3"><div class="pr">P3</div><div class="t">런타임 CancellationToken 전환</div>
+      <div class="d">생성 채널 코드의 Task.Factory.StartNew 감시 루프를 플래그 기반에서 토큰 기반으로 —
+      벤더 템플릿 원본 정합성을 유지하며 단계 전환 필요.</div></div>
+    <div class="road-item p3"><div class="pr">P3</div><div class="t">DB 리포지토리 생성</div>
+      <div class="d">persistence.tables에서 로그 저장소 클래스 생성 — 패키지 의존(Microsoft.Data.Sqlite)이
+      수반되므로 옵션 플래그로 제공 검토.</div></div>
+    <div class="road-item p3"><div class="pr">P3</div><div class="t">SpecEditor --schema 연동</div>
+      <div class="d">편집기 검증에도 스키마 구동 구조 검증을 연결해 CLI와 판정을 완전히 일치 (현재는 CLI·테스트 경로만 연동).</div></div>
+  </div>
+  <div style="height:40px"></div>
+  <div class="callout warn">
+    <b>의도적 경계 (수정하지 않기로 한 것)</b> — 생성물은 빌드 가능한 완전 솔루션이 아니라
+    <b>스펙에서 도출 가능한 뼈대</b>입니다. Properties/(AssemblyInfo)는 SDK 자동 생성과 충돌하므로 제외,
+    MQTT 수신 파싱은 어댑터의 순수 중계 원칙에 따라 상위 계층 소관, 하트비트 노드는 장비별 수작업 정보라
+    자동 연결하지 않습니다. 이 경계는 매 생성마다 README.generated.md에 문서화됩니다.
+  </div>
+</div></section>
+
+<!-- ══════════ cta ══════════ -->
+<section style="padding:0;"><div class="cta"><div class="wrap" style="padding:0;">
+  <h2>v0.0.1 — 스펙 하나가 검증·생성·실행·시운전의 계약이 되었습니다.</h2>
+  <p>MockHost로 상위 시스템 없이 시운전하고, 바이너리 프레임은 런타임이 직접 다루며, 정의서는 자동으로 스펙이 됩니다.
+  다음 확장(CAN · xlsx · 왕복 E2E)도 같은 원칙 위에 섭니다: 하나의 middleware-spec.json이 단일 출처로 남는 한, 품질은 게이트가 책임집니다.</p>
+</div></div></section>
+
+<footer><div class="wrap">
+  <div>
+    <div class="wordmark">middleware-spec·kit</div>
+    <p style="margin-top:8px; font-size:12px; letter-spacing:0.32px;">스펙 기반 미들웨어 코드 생성·런타임 · MIT License · v0.0.1</p>
+  </div>
+  <div class="m" style="text-align:right;">
+    분석 기준: HEAD c7f4003 (main, v0.0.1 릴리스) · 39커밋 · 114파일 / 16,538줄<br/>
+    정적 전수 분석 + 도구 실행 검증(node 41 · xUnit 109 · 적합성 13 · host smoke+MockHost) · 2026-12-17<br/>
+    디자인: DESIGN-ibm.md (IBM Carbon Design System)
+  </div>
+</div></footer>
+
+</body>
+</html>
