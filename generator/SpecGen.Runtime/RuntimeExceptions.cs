@@ -33,8 +33,8 @@ public sealed class RuntimeNotStartedException(RuntimeState state)
     public RuntimeState State { get; } = state;
 }
 
-/// <summary>전송 계층에서 분류된 실패.</summary>
-public sealed class RuntimeTransportException(
+/// <summary>전송 계층에서 분류된 실패. 프로토콜별 세부 예외가 파생할 수 있도록 개방.</summary>
+public class RuntimeTransportException(
     RuntimeFailureKind kind,
     string message,
     Exception? inner = null)
