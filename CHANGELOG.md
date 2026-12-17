@@ -5,6 +5,25 @@
 
 ## [Unreleased]
 
+## [0.0.1] - 2026-12-17
+
+### 추가
+
+- **MockHost 시뮬레이터 (`--with-mock`, update_1.md §1)** — 상위 ACS/MES 없이 시운전:
+  Mock 로그인/세션 인증(loginSession일 때 라우트 생성), 콜백 수신기(X-Idempotency-Key 기록),
+  엔드포인트 명령 발송 트리거(repeat로 중복 발송 → 멱등 검증), 고장 주입(지연·500)·이력 조회 API.
+  net8.0 독립 실행 프로젝트로 출력, host smoke에 컴파일·부트·헬스체크 단계 추가
+- **바이너리 프레임 코덱 + Raw TCP 채널 (update_1.md §2)** — `BinaryFrameCodec`
+  (STX/ETX/LEN/CHK xor·sum·crc16, 엔디언, fixed/computed — frame-check.mjs와 동일 규칙,
+  실측 프레임 바이트 일치 검증), `TcpBinaryChannel`(스티키패킷 pending 재조립,
+  동기화 손실 복구, 자동 재연결, 프레임 단위 오류 격리)
+- **ICD 자동 변환기 (`tools/icd-importer.mjs`, update_1.md §3)** — 정의서(CSV/TSV) → 스펙 JSON.
+  행 type 판별(endpoint/callback/push/model/enum), 같은 이름 모델·열거형 병합, 기본값 타입
+  자동 변환, 변환 직후 자가 검증 루프(오류 시 초안 저장 + 재수정 유지). 엑셀은 "CSV UTF-8로 저장" 경로
+- **스키마 구동 구조 검증기 (`SpecSchemaValidator`)** — validate.mjs와 동일한 스키마 하위집합을
+  C#에서 수행. 검증 규칙 SSOT: 실패 예제 6건이 JS·C# 양쪽에서 동일하게 거절됨을 테스트로 단정.
+  SpecGen CLI `--schema <경로>`로 의미+구조 이중 검증
+
 ### 추가
 
 - **HTTP callback 호스트 (`HttpCallbackHost`)** — 스펙 callback `method/path`를 Kestrel에 자동 매핑.
@@ -66,16 +85,16 @@
 
 ### 수정
 
+- OPCUAClient/MODBUSClient 연결감시·쓰기예약 루프 4곳 — `Task.Delay`가 try 밖이어서
+  지연 실패 시 미관측 fault가 되던 것을 루프 전체 예외 관측 범위로 편입 (동작 변화 없음)
+
 - **생성 코드 컴파일 오류 수정 2건** — JSON에서 로드한 스펙의 bool 기본값이 `= True;`로
   (C#은 소문자), string 기본값에 따옴표가 없는 채 출력되던 문제. 원인: SpecService.Load가
   기본값을 JsonElement로 역직렬화하는데 CodeGenerator가 언래핑하지 않았음.
   SpecService.Load 경로를 검증하는 회귀 테스트 추가 (완성도 리포트 치명 결함)
 - enum 프로퍼티 기본값이 `MissionType.MOVE.ToString()`처럼 속성명과 enum 타입명이 같은 경우
   속성을 참조해 CS0236이 나던 문제를 `global::<namespace>.MissionType.MOVE.ToString()` 전역
-  한정자로 수정. JSON 로드 경로의 enum 기본값이 `JsonElement`일 때도 포트 참조로 정상 해석
-  (C#은 소문자), string 기본값에 따옴표가 없는 채 출력되던 문제. 원인: SpecService.Load가
-  기본값을 JsonElement로 역직렬화하는데 CodeGenerator가 언래핑하지 않았음.
-  SpecService.Load 경로를 검증하는 회귀 테스트 추가 (완성도 리포트 치명 결함)
+  한정자로 수정. JSON 로드 경로의 enum 기본값이 `JsonElement`일 때도 정상 해석
 - ProcessLogic 콜백 스텁이 스펙의 successResponse를 실제 기본 반환 JSON 리터럴로 생성
   (기존: string.Empty + 주석만)
 - OPCUAAdapter `GetEndpointUrl` 플레이스홀더(`":"` 반환) → 실제 IP:PORT 조립으로 수정,
