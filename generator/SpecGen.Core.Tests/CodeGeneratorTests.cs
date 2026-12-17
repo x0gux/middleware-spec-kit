@@ -298,6 +298,55 @@ public class CodeGeneratorTests : IDisposable
     }
 
     [Fact]
+    public void Generates_MockHost_WhenRequested()
+    {
+        var result = CodeGenerator.Generate(Spec(mqttEnabled: false), _outDir, new CodeGenerator.GenerateOptions { WithMock = true });
+
+        Assert.Contains(result.WrittenFiles, f => f == "MockHost/Program.cs");
+        Assert.Contains(result.WrittenFiles, f => f == "MockHost/MockHost.csproj");
+
+        var program = File.ReadAllText(Path.Combine(_outDir, "MockHost/Program.cs"));
+        // 콜백 수신 라우트 — 스펙 callbacks[]에서 자동 생성
+        Assert.Contains("MapMethods(\"/callback/feedback\"", program);
+        // 엔드포인트 발송 트리거 + HttpMethod Pascal 매핑
+        Assert.Contains("/_mock/dispatch/CreateTask", program);
+        Assert.Contains("HttpMethod.Post", program);
+        // 고장 주입·이력 제어 API
+        Assert.Contains("/_mock/fault", program);
+        Assert.Contains("/_mock/history", program);
+
+        // Spec()은 auth 미설정 → 로그인 라우트 미생성
+        Assert.DoesNotContain("AUTH_LOGIN", program);
+    }
+
+    [Fact]
+    public void MockHost_LoginRoute_WhenLoginSessionAuth()
+    {
+        var spec = Spec(mqttEnabled: false);
+        spec.Channels!.RestClient = new RestClientConfig
+        {
+            Enabled = true,
+            BaseUrl = "http://peer",
+            Auth = new AuthConfig { Kind = "loginSession", LoginPath = "/login" },
+        };
+
+        CodeGenerator.Generate(spec, _outDir, new CodeGenerator.GenerateOptions { WithMock = true });
+
+        var program = File.ReadAllText(Path.Combine(_outDir, "MockHost/Program.cs"));
+        Assert.Contains("MapPost(\"/login\"", program);
+        Assert.Contains("AUTH_LOGIN", program);
+        Assert.Contains("mock-session-", program);
+    }
+
+    [Fact]
+    public void MockHost_NotGenerated_WithoutOption()
+    {
+        var result = CodeGenerator.Generate(Spec(mqttEnabled: false), _outDir);
+
+        Assert.DoesNotContain(result.WrittenFiles, f => f.StartsWith("MockHost/"));
+    }
+
+    [Fact]
     public void Generates_OutputReadme_WithAssemblyChecklist()
     {
         CodeGenerator.Generate(Spec(mqttEnabled: true), _outDir);

@@ -90,11 +90,46 @@ JSON
 
 dotnet run -c Release \
   --project "$ROOT/generator/SpecGen/SpecGen.csproj" \
-  -- "$SPEC" "$OUT"
+  -- "$SPEC" "$OUT" --with-mock
 
 test -f "$OUT/Middleware/Hosting/RuntimeHost.cs"
 test -f "$OUT/Middleware/Hosting/GeneratedApiClient.cs"
 test -f "$OUT/Middleware/Hosting/ProcessLogicCallbackHandler.cs"
+
+# ── MockHost (--with-mock) 검증: 생성 → 컴파일 → 부트 → 헬스체크 (update_1.md §1.3) ──
+test -f "$OUT/MockHost/Program.cs"
+test -f "$OUT/MockHost/MockHost.csproj"
+dotnet build "$OUT/MockHost/MockHost.csproj" -c Release
+
+if dotnet --list-runtimes | grep -q 'Microsoft.AspNetCore.App 8\.'; then
+  MOCK_PID=""
+  MOCK_PORT=15100 dotnet "$OUT/MockHost/bin/Release/net8.0/MockHost.dll" &
+  MOCK_PID=$!
+  trap 'rm -rf "$TMP"; [[ -n "$MOCK_PID" ]] && kill "$MOCK_PID" 2>/dev/null || true' EXIT
+
+  mock_ok=""
+  for _ in $(seq 1 20); do
+    if curl -sf "http://127.0.0.1:15100/_mock/health" | grep -q 'mock-up'; then mock_ok=1; break; fi
+    sleep 0.5
+  done
+  if [[ "$mock_ok" != "1" ]]; then
+    echo "MockHost 헬스체크 실패" >&2
+    kill "$MOCK_PID" 2>/dev/null || true
+    exit 1
+  fi
+
+  # 이력 API 동작 확인
+  curl -sf "http://127.0.0.1:15100/_mock/history" > /dev/null
+  kill "$MOCK_PID" 2>/dev/null || true
+  wait "$MOCK_PID" 2>/dev/null || true
+  MOCK_PID=""
+  echo "✓ MockHost 생성·컴파일·부트·헬스체크 (port 15100)"
+else
+  echo "⚠ ASP.NET Core 8 런타임 없음 — MockHost 부트 검증은 CI에서 실행됨 (컴파일은 완료)"
+fi
+
+# 트랩 초기화 (이후 단계가 자체 정리함)
+trap 'rm -rf "$TMP"' EXIT
 
 cat > "$OUT/GeneratedHostSmoke.csproj" <<EOF
 <Project Sdk="Microsoft.NET.Sdk">

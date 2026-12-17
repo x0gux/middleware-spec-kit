@@ -50,6 +50,18 @@ public static class CodeGenerator
         ("MODBUSClient.scriban",   "Middleware/Communication/Infrastructure/Plc/MODBUSClient.cs"),
     ];
 
+    private static readonly (string ResourceSuffix, string OutPath)[] MockTemplates =
+    [
+        ("MockHostProgram.scriban", "MockHost/Program.cs"),
+        ("MockHostCsproj.scriban",  "MockHost/MockHost.csproj"),
+    ];
+
+    /// <summary>코드 생성 옵션 — WithMock이면 상위 ACS/MES Mock 시뮬레이터를 함께 출력 (update_1.md §1).</summary>
+    public sealed class GenerateOptions
+    {
+        public bool WithMock { get; init; }
+    }
+
     // REST client가 활성인 스펙만 생성 — SpecGen.Runtime을 실제로 참조하는 조립 계층.
     private static readonly (string ResourceSuffix, string OutPath)[] RuntimeTemplates =
     [
@@ -66,6 +78,9 @@ public static class CodeGenerator
     }
 
     public static GenerationResult Generate(MiddlewareSpec spec, string outputDir)
+        => Generate(spec, outputDir, null);
+
+    public static GenerationResult Generate(MiddlewareSpec spec, string outputDir, GenerateOptions? options)
     {
         var result = new GenerationResult();
 
@@ -99,6 +114,11 @@ public static class CodeGenerator
         if (ch?.Opcua?.Enabled == true)  templates.AddRange(OpcuaTemplates);
         if (ch?.Modbus?.Enabled == true) templates.AddRange(ModbusTemplates);
         if (ch?.RestClient?.Enabled == true) templates.AddRange(RuntimeTemplates);
+        if (options?.WithMock == true)
+        {
+            templates.AddRange(MockTemplates);
+            result.Warnings.Add("MockHost가 생성되었습니다 — 실기 검증(specDocVerified)의 대체가 아니라 사전 시운전 도구입니다.");
+        }
 
         if (ch?.RestClient?.Enabled == true
             && ch.RestListener?.Enabled == true
@@ -115,6 +135,8 @@ public static class CodeGenerator
         var globals = new ScriptObject { ["spec"] = spec, ["net"] = net };
         globals.Add("stateGroups", BuildStateSwitchGroups(spec));
         globals.Add("entryPoints", BuildEntryPoints(spec));
+        globals.Add("mockLoginPath", MockLoginPath(spec));
+        globals.Add("mockEndpoints", BuildMockDispatchers(spec));
         globals.Add("outputFiles", templates.Select(t => t.OutPath).ToList());
         globals.Import("cstype", new Func<PropertyDef, string>(CsType));
         globals.Import("csdefault", new Func<PropertyDef, string>(p => CsDefault(p, spec.Meta.RootNamespace ?? "Middleware")));
@@ -244,6 +266,40 @@ public static class CodeGenerator
 
     private static string ToCSharpLiteral(string s) =>
         "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+
+    /// <summary>MockHost 로그인 라우트 경로 — loginSession 인증이면 loginPath, 아니면 null (라우트 미생성).</summary>
+    private static string? MockLoginPath(MiddlewareSpec spec)
+    {
+        var auth = spec.Channels?.RestClient?.Auth;
+        return auth?.Kind == "loginSession" && !string.IsNullOrWhiteSpace(auth.LoginPath)
+            ? auth.LoginPath
+            : null;
+    }
+
+    /// <summary>엔드포인트 명령 발송 트리거 정보 — HttpMethod의 Pascal-case 정적 속성명 포함.</summary>
+    public sealed class MockDispatchEndpoint
+    {
+        public string Id { get; init; } = "";
+        public string MethodPascal { get; init; } = "Post";
+        public string Path { get; init; } = "/";
+    }
+
+    private static List<MockDispatchEndpoint> BuildMockDispatchers(MiddlewareSpec spec) =>
+    [
+        .. spec.Endpoints.Select(ep => new MockDispatchEndpoint
+        {
+            Id = ep.Id,
+            MethodPascal = ep.Method switch
+            {
+                "GET"    => "Get",
+                "POST"   => "Post",
+                "PUT"    => "Put",
+                "DELETE" => "Delete",
+                _        => "Post",
+            },
+            Path = ep.Path,
+        }),
+    ];
 
     // ── {key} 참조 해석 — 포트 참조는 0, 호스트 참조는 "" (실행 시 Network.Json에서 읽음) ──
     private static object? HostOf(string? host) =>
