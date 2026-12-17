@@ -314,9 +314,11 @@ namespace {{ spec.meta.rootNamespace }}
             {
                 while (isEnabledMODBUSConnectionTask)
                 {
-                    await Task.Delay(500);
+                    // 종료: isEnabledMODBUSConnectionTask 플래그 — CancellationToken 전환은 백로그 (벤더 템플릿 원본 정합성)
+                    // 루프 전체(Task.Delay 포함)를 예외 관측 범위에 두어 미관측 fault 방지
                     try
                     {
+                        await Task.Delay(500);
                         if (MiddlewareData.IsMODBUSServerConnected)
                         {
                             if (!MiddlewareData.IsMODBUSLinePLCConnected)
@@ -364,9 +366,11 @@ namespace {{ spec.meta.rootNamespace }}
             {
                 while (isEnabledMODBUSReservationTask)
                 {
-                    await Task.Delay(100);
+                    // 종료: isEnabledMODBUSReservationTask 플래그 — CancellationToken 전환은 백로그 (벤더 템플릿 원본 정합성)
+                    // 루프 전체(Task.Delay 포함)를 예외 관측 범위에 두어 미관측 fault 방지
                     try
                     {
+                        await Task.Delay(100);
                         if (MiddlewareData.IsMODBUSServerConnected && !MiddlewareData.IsMODBUSPLCSynchronized)
                         {
                             if (MiddlewareData.IsMODBUSLinePLCConnected)

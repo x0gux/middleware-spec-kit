@@ -259,9 +259,11 @@ namespace {{ spec.meta.rootNamespace }}
             {
                 while (isEnabledOPCUAConnectionTask)
                 {
-                    await Task.Delay(500);
+                    // 종료: isEnabledOPCUAConnectionTask 플래그 — CancellationToken 전환은 백로그 (벤더 템플릿 원본 정합성)
+                    // 루프 전체(Task.Delay 포함)를 예외 관측 범위에 두어 미관측 fault 방지
                     try
                     {
+                        await Task.Delay(500);
                         if (MiddlewareData.IsOPCUAServerConnected)
                         {
                             if (!MiddlewareData.IsOPCUALinePLCConnected)
@@ -308,9 +310,11 @@ namespace {{ spec.meta.rootNamespace }}
             {
                 while (isEnabledOPCUAReservationTask)
                 {
-                    await Task.Delay(100);
+                    // 종료: isEnabledOPCUAReservationTask 플래그 — CancellationToken 전환은 백로그 (벤더 템플릿 원본 정합성)
+                    // 루프 전체(Task.Delay 포함)를 예외 관측 범위에 두어 미관측 fault 방지
                     try
                     {
+                        await Task.Delay(100);
                         if (MiddlewareData.IsOPCUAServerConnected && !MiddlewareData.IsOPCUAPLCSynchronized)
                         {
                             if (MiddlewareData.IsOPCUALinePLCConnected)
